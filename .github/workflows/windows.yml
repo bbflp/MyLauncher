@@ -4,7 +4,7 @@ on:
     branches: [main]
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   build:
     runs-on: windows-latest
@@ -14,11 +14,34 @@ jobs:
         with:
           node-version: '22'
       - uses: dtolnay/rust-toolchain@stable
+      - name: Read version
+        id: version
+        shell: pwsh
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          "tag=v$version" >> $env:GITHUB_OUTPUT
       - run: npm install
       - run: npm run tauri -- icon app-icon.svg
       - run: npm run tauri -- build
       - uses: actions/upload-artifact@v4
         with:
-          name: MyLauncher-r0.1-Windows
+          name: MyLauncher-${{ steps.version.outputs.tag }}-Windows
           path: src-tauri/target/release/bundle/nsis/*.exe
           if-no-files-found: error
+      - name: Publish Windows release
+        if: github.ref == 'refs/heads/main'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          $tag = $env:RELEASE_TAG
+          $files = @(Get-ChildItem src-tauri/target/release/bundle/nsis/*.exe | ForEach-Object { $_.FullName })
+          if ($files.Count -eq 0) { throw "Installer missing" }
+          gh release view $tag 2>$null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create $tag @files --target "${{ github.sha }}" --title "MyLauncher $tag" --generate-notes
+          } else {
+            gh release upload $tag @files --clobber
+          }
+          if ($LASTEXITCODE -ne 0) { throw "Release publication failed" }
