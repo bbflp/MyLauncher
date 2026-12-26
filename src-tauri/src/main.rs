@@ -13,4 +13,33 @@ fn open_releases() -> Result<(), String> {
  std::process::Command::new("explorer.exe").arg("https://github.com/bbflp/MyLauncher/releases/latest").spawn().map_err(|e|e.to_string())?;
  Ok(())
 }
-fn main(){tauri::Builder::default().invoke_handler(tauri::generate_handler![check_update,open_releases]).run(tauri::generate_context!()).expect("MyLauncher failed");}
+use tauri::Manager;
+fn db(app: &tauri::AppHandle) -> Result<rusqlite::Connection,String> {
+ let dir=app.path().app_data_dir().map_err(|e|e.to_string())?;
+ std::fs::create_dir_all(&dir).map_err(|e|e.to_string())?;
+ let c=rusqlite::Connection::open(dir.join("library.sqlite")).map_err(|e|e.to_string())?;
+ c.execute_batch("CREATE TABLE IF NOT EXISTS library (id INTEGER PRIMARY KEY CHECK(id=1), data TEXT NOT NULL);").map_err(|e|e.to_string())?;
+ Ok(c)
+}
+#[tauri::command]
+fn load_library(app:tauri::AppHandle)->Result<String,String>{
+ let c=db(&app)?;
+ match c.query_row("SELECT data FROM library WHERE id=1",[],|r|r.get::<_,String>(0)){
+ Ok(s)=>Ok(s),Err(rusqlite::Error::QueryReturnedNoRows)=>Ok("[]".into()),Err(e)=>Err(e.to_string())}
+}
+#[tauri::command]
+fn save_library(app:tauri::AppHandle,data:String)->Result<(),String>{
+ let c=db(&app)?;
+ c.execute("INSERT INTO library(id,data) VALUES(1,?1) ON CONFLICT(id) DO UPDATE SET data=excluded.data",[data]).map_err(|e|e.to_string())?;
+ Ok(())
+}
+#[tauri::command]
+fn launch_game(path:String)->Result<(),String>{
+ let p=std::path::Path::new(&path);
+ if !p.is_file() || !p.extension().and_then(|s|s.to_str()).map(|s|s.eq_ignore_ascii_case("exe")).unwrap_or(false){return Err("Укажите существующий EXE-файл".into())}
+ let mut cmd=std::process::Command::new(p);
+ if let Some(dir)=p.parent(){cmd.current_dir(dir);}
+ cmd.spawn().map_err(|e|e.to_string())?;
+ Ok(())
+}
+fn main(){tauri::Builder::default().invoke_handler(tauri::generate_handler![check_update,open_releases,load_library,save_library,launch_game]).run(tauri::generate_context!()).expect("MyLauncher failed");}

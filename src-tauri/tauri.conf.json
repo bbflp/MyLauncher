@@ -1,6 +1,6 @@
 {
   "productName": "MyLauncher",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "identifier": "com.bbflp.mylauncher",
   "build": {
     "beforeDevCommand": "npm run dev -- --port 1420 --strictPort",
