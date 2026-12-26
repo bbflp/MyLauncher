@@ -28,6 +28,11 @@ jobs:
           name: MyLauncher-${{ steps.version.outputs.tag }}-Windows
           path: src-tauri/target/release/bundle/nsis/*.exe
           if-no-files-found: error
+      - name: Sign update assets
+        shell: pwsh
+        env:
+          MYLAUNCHER_UPDATE_PRIVATE_KEY: ${{ secrets.MYLAUNCHER_UPDATE_PRIVATE_KEY }}
+        run: ./updates/sign.ps1
       - name: Publish Windows release
         if: github.ref == 'refs/heads/main'
         shell: pwsh
@@ -38,6 +43,7 @@ jobs:
           $tag = $env:RELEASE_TAG
           $files = @(Get-ChildItem src-tauri/target/release/bundle/nsis/*.exe | ForEach-Object { $_.FullName })
           if ($files.Count -eq 0) { throw "Installer missing" }
+          $files += @(Get-ChildItem update-assets -File | ForEach-Object { $_.FullName })
           gh release view $tag 2>$null
           if ($LASTEXITCODE -ne 0) {
             gh release create $tag @files --target "${{ github.sha }}" --title "MyLauncher $tag" --generate-notes
