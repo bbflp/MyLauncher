@@ -40,3 +40,12 @@ button,.game{transition:background .18s,color .18s,box-shadow .18s,border-color 
 .galleryhero .featuretext{max-width:100%;padding:32px!important}
 .galleryhero .featuretext>p{color:#fff;opacity:1;text-shadow:0 1px 6px #000}
 .galleryhero .featureactions{gap:12px}
+
+/* r0.9.6: Cinema is a fixed viewport, not a vertically scrollable page */
+html:has(main.layout-cinema),
+body:has(main.layout-cinema),
+#root:has(main.layout-cinema){height:100%;overflow:hidden}
+main.layout-cinema{height:100dvh;min-height:0;overflow:hidden}
+main.layout-cinema>section{display:flex;flex-direction:column;min-height:0;overflow:hidden}
+main.layout-cinema>section>.content{display:flex;flex:1 1 auto;flex-direction:column;min-height:0;overflow:hidden}
+.layout-cinema .cinema-library{flex:1 1 auto;height:100%;min-height:0;overflow:hidden}
