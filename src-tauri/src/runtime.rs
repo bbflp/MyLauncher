@@ -10,7 +10,7 @@ pub fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
     WebviewWindowBuilder::new(
         app,
         "overlay",
-        WebviewUrl::App("index.html?overlay=1".into()),
+        WebviewUrl::App("index.html".into()),
     )
     .title("MyLauncher Overlay")
     .fullscreen(true)
