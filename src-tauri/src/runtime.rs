@@ -6,7 +6,7 @@ use tauri::{
 };
 
 pub fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
-    // The overlay is created once and reused. Its frontend is selected by the query flag.
+    // Create the overlay once and reuse its WebView for subsequent toggles.
     WebviewWindowBuilder::new(
         app,
         "overlay",
@@ -26,7 +26,7 @@ pub fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
     let exit = MenuItem::with_id(app, "exit", "Выход", true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&open, &overlay, &exit])?;
 
-    TrayIconBuilder::new()
+    let mut tray = TrayIconBuilder::new()
         .menu(&menu)
         .show_menu_on_left_click(true)
         .on_menu_event(|app, event| match event.id.as_ref() {
@@ -39,8 +39,12 @@ pub fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
             "overlay" => toggle_overlay(app),
             "exit" => app.exit(0),
             _ => {}
-        })
-        .build(app)?;
+        });
+
+    if let Some(icon) = app.default_window_icon() {
+        tray = tray.icon(icon.clone());
+    }
+    tray.build(app)?;
 
     if let Some(main) = app.get_webview_window("main") {
         main.on_window_event(|window, event| {
