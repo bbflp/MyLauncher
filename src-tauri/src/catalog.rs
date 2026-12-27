@@ -80,9 +80,16 @@ pub fn discover_catalog(app:tauri::AppHandle,query:String,genre:String,platform:
  if sort=="updated"{games.sort_by(|a,b|b.updated_at.cmp(&a.updated_at));}else{games.sort_by(|a,b|a.title.to_lowercase().cmp(&b.title.to_lowercase()));} Ok(games)
 }
 fn parse_price(item:&Value)->(Option<String>,Option<u64>,Option<String>,Option<bool>){
- let p=&item["price"]; let label=p["final_formatted"].as_str().filter(|s|!s.is_empty()).map(str::to_string);
- let discount=p["discount_percent"].as_u64().filter(|v|*v>0);let currency=p["currency"].as_str().map(str::to_string);
- let free=if let Some(v)=p["final"].as_u64(){Some(v==0)}else{None};(label,discount,currency,free)
+ let p=&item["price"];
+ let currency=p["currency"].as_str().or_else(||item["currency"].as_str()).map(str::to_string);
+ let discount=p["discount_percent"].as_u64().or_else(||item["discount_percent"].as_u64()).filter(|v|*v>0);
+ let final_value=p["final"].as_u64().or_else(||item["final_price"].as_u64());
+ let label=p["final_formatted"].as_str().filter(|s|!s.is_empty()).map(str::to_string).or_else(||{
+  let amount=final_value? as f64 / 100.0;
+  let code=currency.as_deref().unwrap_or("");
+  Some(match code{"RUB"=>format!("{:.0} ₽",amount),"SEK"=>format!("{:.0} kr",amount),"EUR"=>format!("€{:.2}",amount),"GBP"=>format!("£{:.2}",amount),"USD"=>format!("{}{}", "$", format!("{:.2}",amount)),_=>format!("{:.2} {}",amount,code)})
+ });
+ let free=final_value.map(|v|v==0);(label,discount,currency,free)
 }
 fn steam_item(item:&Value,country:&str)->Option<CatalogGame>{
  let appid=item["id"].as_u64()?;let title=item["name"].as_str()?.to_string();
@@ -95,7 +102,7 @@ fn steam_item(item:&Value,country:&str)->Option<CatalogGame>{
   summary:item["short_description"].as_str().unwrap_or("Страница игры в Steam.").to_string(),
   developer:item["developers"].as_array().and_then(|a|a.first()).and_then(Value::as_str).unwrap_or("Steam").to_string(),
   genres:item["genres"].as_array().map(|a|a.iter().filter_map(|v|v["description"].as_str().map(str::to_string)).collect()).unwrap_or_default(),
-  platforms:if item["platforms"]["windows"].as_bool()==Some(true){vec!["Windows".into()]}else{Vec::new()},
+  platforms:if item["platforms"]["windows"].as_bool()==Some(true) || item["windows_available"].as_bool()==Some(true){vec!["Windows".into()]}else{Vec::new()},
   cover_tone:"blue".into(),updated_at:String::new(),official_url:url.clone(),is_free:free,cover_url:image,price_label:price,
   discount_percent:discount,currency,purchase_url:Some(url)})
 }
