@@ -3,6 +3,9 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+concurrency:
+  group: mylauncher-windows-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: write
 jobs:
@@ -49,6 +52,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) {
             gh release create $tag @files --target "${{ github.sha }}" --title "MyLauncher $tag" --generate-notes
           } else {
+            gh release edit $tag --target "${{ github.sha }}"
             gh release upload $tag @files --clobber
           }
           if ($LASTEXITCODE -ne 0) { throw "Release publication failed" }
