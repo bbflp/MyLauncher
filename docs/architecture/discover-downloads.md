@@ -1,6 +1,6 @@
 # MyLauncher Discover & Downloads Architecture
 
-Status: r1.0 foundation in progress. Architecture baseline accepted; Discover UI now uses local demo fixtures.
+Status: r1.1 provider integration in progress. Discover combines live Steam store data with local open-project fixtures.
 Current application baseline: Tauri 2, React 19, TypeScript, Rust, SQLite.
 
 ## 1. Goals and boundaries
@@ -50,6 +50,7 @@ Conceptual contract:
 Provider adapters must not write directly to SQLite, mutate Library, or start downloads. They only fetch, validate, and normalize source data. CatalogService coordinates providers, merges results for display, applies common filtering/sorting where possible, and handles provider-specific pagination.
 
 Initial candidate providers:
+- Steam Store: live store search and featured top sellers/specials, regional pricing, and official purchase links.
 - GitHub Releases: projects whose maintainers publish game builds/releases.
 - ModDB and IndieDB: game and standalone project downloads, subject to supported public endpoints and each service's terms.
 - Game Jolt: only through supported/authorized API access.
@@ -163,7 +164,7 @@ Discover has two persisted display modes:
 - **Grid**: large cover, title, short description, genre and source.
 - **List**: compact cover on the left, title, genre/developer, source, and size only when known.
 
-Search, filters, and sorting behave identically in both modes. Initial filters: source, genre, platform, free/paid only when verified. Sorting: title, recently updated, release date, and popularity only for providers that supply a meaningful metric. Do not compare incompatible popularity numbers across providers.
+Search, filters, and sorting behave identically in both modes. Initial filters: source, genre, platform, free/paid only when verified. Steam region can be set independently. Sorting: title, recently updated, release date, and popularity only for providers that supply a meaningful metric. Do not compare incompatible popularity numbers across providers.
 
 A game details page shows metadata, official source link, available offers, platform/version details, and provenance. Download action is disabled when no supported offer exists.
 
@@ -179,7 +180,8 @@ A game details page shows metadata, official source link, available offers, plat
 - No download execution in this milestone.
 
 ### r1.1 - Real catalog providers
-- Add providers one by one, starting with the most stable supported API.
+- [x] Add Steam Store provider with live featured/search results, price/discount metadata, region selector, and official store links.
+- [ ] Add GitHub Releases provider.
 - Add source attribution, cache expiry, pagination, rate-limit handling, and provider health.
 - Do not promise every source until its access method is verified.
 
