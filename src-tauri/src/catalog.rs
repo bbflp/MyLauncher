@@ -59,10 +59,12 @@ fn migrate(c:&Connection)->Result<(),String>{
 fn ensure_seeded(c:&Connection)->Result<(),String>{
  migrate(c)?;
  for p in ProviderRegistry::new().list(){let caps=serde_json::to_string(&p.capabilities).map_err(|e|e.to_string())?;
-  c.execute("INSERT INTO discover_providers(id,name,status,capabilities_json) VALUES(?1,?2,?3,?4) ON CONFLICT(id) DO UPDATE SET name=excluded.name,status=excluded.status,capabilities_json=excluded.capabilities_json",params![p.id,p.name,p.status,caps]).map_err(|e|e.to_string())?;}
- let demo=DemoProvider.info(); let _=demo;
- for g in fixtures(){let genres=serde_json::to_string(&g.genres).map_err(|e|e.to_string())?;let platforms=serde_json::to_string(&g.platforms).map_err(|e|e.to_string())?;
-  c.execute("INSERT INTO discover_games(id,provider_id,source_game_id,title,summary,developer,genres_json,platforms_json,cover_tone,updated_at,official_url,is_free) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12) ON CONFLICT(id) DO NOTHING",params![g.id,g.provider_id,g.source_game_id,g.title,g.summary,g.developer,genres,platforms,g.cover_tone,g.updated_at,g.official_url,g.is_free.map(|v|if v{1}else{0})]).map_err(|e|e.to_string())?;}
+  c.execute("INSERT INTO discover_providers(id,name,status,capabilities_json) VALUES(?1,?2,?3,?4) ON CONFLICT(id) DO NOTHING",params![p.id,p.name,p.status,caps]).map_err(|e|e.to_string())?;}
+ let seeded:bool=c.query_row("SELECT EXISTS(SELECT 1 FROM discover_games WHERE provider_id='demo')",[],|r|r.get(0)).map_err(|e|e.to_string())?;
+ if !seeded {
+  for g in fixtures(){let genres=serde_json::to_string(&g.genres).map_err(|e|e.to_string())?;let platforms=serde_json::to_string(&g.platforms).map_err(|e|e.to_string())?;
+   c.execute("INSERT INTO discover_games(id,provider_id,source_game_id,title,summary,developer,genres_json,platforms_json,cover_tone,updated_at,official_url,is_free) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12) ON CONFLICT(id) DO NOTHING",params![g.id,g.provider_id,g.source_game_id,g.title,g.summary,g.developer,genres,platforms,g.cover_tone,g.updated_at,g.official_url,g.is_free.map(|v|if v{1}else{0})]).map_err(|e|e.to_string())?;}
+ }
  Ok(())
 }
 #[tauri::command]

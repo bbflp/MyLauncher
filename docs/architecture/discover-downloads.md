@@ -1,18 +1,19 @@
 # MyLauncher Discover & Downloads Architecture
 
-Status: r1.1 provider integration in progress. Discover combines live Steam store data with local open-project fixtures.
+Status: MyLauncher 1.1 focuses on performance and cleanup. Discover currently combines live Steam store data with local open-project fixtures. Download Center and transfer integrations are explicitly deferred.
 Current application baseline: Tauri 2, React 19, TypeScript, Rust, SQLite.
 
 ## 1. Goals and boundaries
 
 Discover is a catalog for finding games. It is not the installed-game library and it is not a download engine.
 
-The system is split into four independent domains:
+The current 1.x scope contains three active domains:
 
 1. **Catalog**: normalized game metadata, search, filters, sorting, game details.
-2. **Sources (providers)**: adapters that read metadata and download offers from external services.
-3. **Downloads**: queue, transfer lifecycle, progress, pause/resume/cancel, destination management.
-4. **Library**: installed or user-added games that can be launched and tracked.
+2. **Sources (providers)**: adapters that read metadata and official store information.
+3. **Library**: installed or user-added games that can be launched and tracked.
+
+Downloads remain a documented future concept only. They are not part of the 1.0/1.1 implementation and must not introduce UI, background services, or dependencies in this release line.
 
 A game can appear in Discover without being installed. A game enters Library only after the user installs it or explicitly adds an existing installation. Download completion must not silently imply that an executable is safe or ready to run.
 
@@ -177,26 +178,18 @@ A game details page shows metadata, official source link, available offers, plat
 - [x] Add clearly labelled local demo fixtures; no fake download actions.
 - [x] Move catalog persistence into dedicated SQLite tables and add schema migration (user_version=1).
 - [x] Add a Rust-side provider registry and Tauri catalog commands; live source adapters remain the next task.
-- No download execution in this milestone.
+- No download execution in this milestone or the current 1.1 scope.
 
-### r1.1 - Real catalog providers
-- [x] Add Steam Store provider with live featured/search results, price/discount metadata, region selector, and official store links.
-- [ ] Add GitHub Releases provider.
-- Add source attribution, cache expiry, pagination, rate-limit handling, and provider health.
-- Do not promise every source until its access method is verified.
+### r1.1 - Performance & Cleanup
+- [x] Avoid reloading Discover filter metadata on every search change.
+- [x] Avoid repeated demo catalog seeding and provider upserts on every catalog query.
+- [x] Memoize Library filtering/sorting and lazy-decode off-screen artwork.
+- [ ] Profile real RAM/CPU usage and startup time on target Windows hardware before further tuning.
+- [ ] Review image/data-URL storage and large-library behavior without changing existing user data.
 
-### r1.2 - Direct downloads
-- Add DownloadService, persistent queue, progress events, pause/resume/cancel where supported.
-- Add checksum verification and safe destination handling.
-
-### r1.3 - qBittorrent
-- Optional local connection, authentication, task synchronization, and torrent lifecycle.
-- Support only authorized/user-provided torrents.
-
-### r1.4 - Download Center and Library handoff
-- Full queue/history UI and recovery after restart.
-- Explicit post-download install-folder selection and Library registration.
-- Keep downloaded archives separate from confirmed installed games.
+### Deferred - Download Center (no release commitment)
+- Direct downloads, queue/history, pause/resume/cancel, qBittorrent integration, and automatic Library handoff are postponed to a future milestone.
+- Do not add download UI, background workers, or dependencies while this scope is deferred.
 
 ## 11. Non-goals and design constraints
 

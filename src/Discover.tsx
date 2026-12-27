@@ -27,16 +27,22 @@ export default function Discover() {
   }, []);
   React.useEffect(() => {
     let active = true;
+    invoke<CatalogGame[]>('discover_catalog', { query: '', genre: 'all', platform: 'all', sort: 'title' })
+      .then(games => { if (active) setAllGames(games); })
+      .catch(e => { if (active) setError(String(e)); });
+    return () => { active = false; };
+  }, []);
+  React.useEffect(() => {
+    let active = true;
     setLoading(true); setError('');
     const timer = window.setTimeout(async () => {
       try {
         const tasks: Promise<CatalogGame[]>[] = [];
         if (source === 'all' || source === 'demo') tasks.push(invoke<CatalogGame[]>('discover_catalog', { query, genre, platform, sort }));
         else tasks.push(Promise.resolve([]));
-        tasks.push(invoke<CatalogGame[]>('discover_catalog', { query: '', genre: 'all', platform: 'all', sort: 'title' }));
         if (source === 'all' || source === 'steam') tasks.push(invoke<CatalogGame[]>('discover_steam_catalog', { query, country }).catch(e => { if (active) setError('Steam: ' + String(e)); return []; }));
         else tasks.push(Promise.resolve([]));
-        const [demo, all, steam] = await Promise.all(tasks);
+        const [demo, steam] = await Promise.all(tasks);
         if (!active) return;
         const combined = [...demo, ...steam].filter(game =>
           (genre === 'all' || game.genres.includes(genre)) &&
@@ -44,14 +50,14 @@ export default function Discover() {
         );
         if (sort === 'title') combined.sort((a,b) => a.title.localeCompare(b.title, 'ru'));
         else combined.sort((a,b) => b.updatedAt.localeCompare(a.updatedAt));
-        setResults(combined); setAllGames(all);
+        setResults(combined);
       } catch (e) { if (active) setError(String(e)); }
       finally { if (active) setLoading(false); }
     }, 350);
     return () => { active = false; window.clearTimeout(timer); };
   }, [query, genre, platform, sort, source, country]);
-  const genres = Array.from(new Set(allGames.flatMap(game => game.genres))).sort((a,b) => a.localeCompare(b, 'ru'));
-  const platforms = Array.from(new Set(allGames.flatMap(game => game.platforms))).sort();
+  const genres = React.useMemo(() => Array.from(new Set(allGames.flatMap(game => game.genres))).sort((a,b) => a.localeCompare(b, 'ru')), [allGames]);
+  const platforms = React.useMemo(() => Array.from(new Set(allGames.flatMap(game => game.platforms))).sort(), [allGames]);
   const sourceName = (id: string) => providers.find(p => p.id === id)?.name || id;
   const reset = () => { setQuery(''); setGenre('all'); setPlatform('all'); setSource('all'); };
   return <div className="discover-page">
