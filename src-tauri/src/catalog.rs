@@ -109,18 +109,37 @@ fn steam_item(item:&Value,country:&str)->Option<CatalogGame>{
 }
 #[tauri::command]
 pub async fn discover_steam_catalog(query:String,country:String)->Result<Vec<CatalogGame>,String>{
- let cc=match country.as_str(){"RU"|"US"|"SE"|"DE"|"GB"=>country.as_str(),"auto"=> "auto",_=>"auto"};
+ let cc=match country.as_str(){"RU"|"US"|"SE"|"DE"|"GB"=>country.as_str(),_=>"auto"};
  let client=reqwest::Client::builder().user_agent("MyLauncher/1.0 (+https://github.com/bbflp/MyLauncher)").timeout(std::time::Duration::from_secs(18)).build().map_err(|e|e.to_string())?;
- let language="russian";
- let endpoint=if query.trim().is_empty(){format!("https://store.steampowered.com/api/featuredcategories/?l={language}{}",if cc=="auto"{String::new()}else{format!("&cc={cc}")})}
- else{format!("https://store.steampowered.com/api/storesearch/?term={}&l={language}{}",urlencoding::encode(query.trim()),if cc=="auto"{String::new()}else{format!("&cc={cc}")})};
- let response=client.get(endpoint).send().await.map_err(|e|format!("Steam недоступен: {e}"))?.error_for_status().map_err(|e|format!("Steam вернул ошибку: {e}"))?;
- let data:Value=response.json().await.map_err(|e|format!("Не удалось прочитать ответ Steam: {e}"))?;
- let items:Vec<Value>=if query.trim().is_empty(){
-  data["top_sellers"]["items"].as_array().or_else(||data["specials"]["items"].as_array()).cloned().unwrap_or_default()
- }else{data["items"].as_array().cloned().unwrap_or_default()};
+ let q=query.trim();
+ if q.is_empty(){
+  let endpoint=format!("https://store.steampowered.com/api/featuredcategories/?l=english{}",if cc=="auto"{String::new()}else{format!("&cc={cc}")});
+  let response=client.get(endpoint).send().await.map_err(|e|format!("Steam недоступен: {e}"))?.error_for_status().map_err(|e|format!("Steam вернул ошибку: {e}"))?;
+  let data:Value=response.json().await.map_err(|e|format!("Не удалось прочитать ответ Steam: {e}"))?;
+  let items=data["top_sellers"]["items"].as_array().or_else(||data["specials"]["items"].as_array()).cloned().unwrap_or_default();
+  let mut games=Vec::new();
+  for item in items.into_iter().take(30){if let Some(game)=steam_item(&item,cc){games.push(game)}}
+  return Ok(games);
+ }
+ // Steam indexes localized titles differently. Search in both languages and merge by AppID.
+ let mut items_by_id=std::collections::BTreeMap::<u64,Value>::new();
+ let mut errors=Vec::new();
+ for language in ["english","russian"] {
+  let endpoint=format!("https://store.steampowered.com/api/storesearch/?term={}&l={language}{}",urlencoding::encode(q),if cc=="auto"{String::new()}else{format!("&cc={cc}")});
+  match client.get(endpoint).send().await {
+   Ok(response)=>match response.error_for_status(){
+    Ok(response)=>match response.json::<Value>().await{
+     Ok(data)=>if let Some(items)=data["items"].as_array(){for item in items.iter().take(30){if let Some(id)=item["id"].as_u64(){items_by_id.entry(id).or_insert_with(||item.clone());}}},
+     Err(e)=>errors.push(format!("{language}: {e}"))
+    },
+    Err(e)=>errors.push(format!("{language}: {e}"))
+   },
+   Err(e)=>errors.push(format!("{language}: {e}"))
+  }
+ }
+ if items_by_id.is_empty() && !errors.is_empty(){return Err(format!("Steam search failed: {}",errors.join("; ")))}
  let mut games=Vec::new();
- for item in items.into_iter().take(30){if let Some(game)=steam_item(&item,cc){games.push(game)}}
+ for (_,item) in items_by_id.into_iter().take(50){if let Some(game)=steam_item(&item,cc){games.push(game)}}
  Ok(games)
 }
 #[tauri::command]
