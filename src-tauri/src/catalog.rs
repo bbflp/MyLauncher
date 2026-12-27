@@ -94,8 +94,9 @@ fn parse_price(item:&Value)->(Option<String>,Option<u64>,Option<String>,Option<b
 fn steam_item(item:&Value,country:&str)->Option<CatalogGame>{
  let appid=item["id"].as_u64()?;let title=item["name"].as_str()?.to_string();
  let (price,discount,currency,free)=parse_price(item);
- let image=item["header_image"].as_str().or_else(||item["tiny_image"].as_str()).map(str::to_string)
-   .or_else(||Some(format!("https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/{appid}/header.jpg")));
+ let image=item["header_image"].as_str().or_else(||item["large_capsule_image"].as_str()).map(str::to_string)
+   .or_else(||Some(format!("https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/{appid}/header.jpg")))
+   .or_else(||item["tiny_image"].as_str().map(str::to_string));
  let cc=if country=="auto"{String::new()}else{format!("?cc={country}")};
  let url=format!("https://store.steampowered.com/app/{appid}/{cc}");
  Some(CatalogGame{id:format!("steam-{appid}"),provider_id:"steam".into(),source_game_id:appid.to_string(),title,

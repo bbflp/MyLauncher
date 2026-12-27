@@ -34,7 +34,7 @@ export default function Discover() {
         if (source === 'all' || source === 'demo') tasks.push(invoke<CatalogGame[]>('discover_catalog', { query, genre, platform, sort }));
         else tasks.push(Promise.resolve([]));
         tasks.push(invoke<CatalogGame[]>('discover_catalog', { query: '', genre: 'all', platform: 'all', sort: 'title' }));
-        if (source === 'all' || source === 'steam') tasks.push(invoke<CatalogGame[]>('discover_steam_catalog', { query, country }));
+        if (source === 'all' || source === 'steam') tasks.push(invoke<CatalogGame[]>('discover_steam_catalog', { query, country }).catch(e => { if (active) setError('Steam: ' + String(e)); return []; }));
         else tasks.push(Promise.resolve([]));
         const [demo, all, steam] = await Promise.all(tasks);
         if (!active) return;
