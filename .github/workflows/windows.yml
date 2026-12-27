@@ -1,7 +1,9 @@
 name: Windows build
 on:
   push:
-    branches: [main, feat/runtime-foundation-architecture]
+    branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 concurrency:
   group: mylauncher-windows-${{ github.ref }}
