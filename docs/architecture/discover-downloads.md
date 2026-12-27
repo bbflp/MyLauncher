@@ -1,6 +1,6 @@
 # MyLauncher Discover & Downloads Architecture
 
-Status: architecture proposal for the r1.0+ implementation.
+Status: r1.0 foundation in progress. Architecture baseline accepted; Discover UI now uses local demo fixtures.
 Current application baseline: Tauri 2, React 19, TypeScript, Rust, SQLite.
 
 ## 1. Goals and boundaries
@@ -170,10 +170,12 @@ A game details page shows metadata, official source link, available offers, plat
 ## 10. Delivery sequence
 
 ### r1.0 - Foundation and Discover UI
-- Add domain types, provider contract, registry, CatalogService, SQLite migrations.
-- Add Discover navigation and independent page.
-- Implement grid/list, search/filter/sort state, details layout, loading/empty/error states.
-- Start with fixture data and one provider adapter only after the UI contract is stable.
+- [x] Add shared catalog domain types and provider contract.
+- [x] Add an isolated Discover page and navigation entry.
+- [x] Implement grid/list, search, genre/platform filters, sorting, and game details.
+- [x] Add clearly labelled local demo fixtures; no fake download actions.
+- [ ] Move catalog persistence into dedicated SQLite tables and add migrations.
+- [ ] Add Rust-side provider registry and CatalogService before connecting live sources.
 - No download execution in this milestone.
 
 ### r1.1 - Real catalog providers
