@@ -31,6 +31,7 @@ jobs:
       - name: Sign update assets
         shell: pwsh
         env:
+          GH_TOKEN: ${{ github.token }}
           MYLAUNCHER_UPDATE_PRIVATE_KEY: ${{ secrets.MYLAUNCHER_UPDATE_PRIVATE_KEY }}
         run: ./updates/sign.ps1
       - name: Publish Windows release
