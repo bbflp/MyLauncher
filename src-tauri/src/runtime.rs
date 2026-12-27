@@ -1,8 +1,8 @@
 use tauri::{
     menu::{Menu, MenuItem},
     tray::TrayIconBuilder,
-    webview::{WebviewUrl, WebviewWindowBuilder},
-    App, AppHandle, Manager, WindowEvent,
+    webview::WebviewWindowBuilder,
+    App, AppHandle, Manager, WebviewUrl, WindowEvent,
 };
 
 pub fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
