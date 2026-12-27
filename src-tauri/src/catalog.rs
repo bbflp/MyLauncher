@@ -107,6 +107,38 @@ fn steam_item(item:&Value,country:&str)->Option<CatalogGame>{
   cover_tone:"blue".into(),updated_at:String::new(),official_url:url.clone(),is_free:free,cover_url:image,price_label:price,
   discount_percent:discount,currency,purchase_url:Some(url)})
 }
+fn search_tokens(value:&str)->Vec<String>{
+ value.to_lowercase().chars().map(|ch|if ch.is_alphanumeric(){ch}else{' '}).collect::<String>()
+  .split_whitespace().map(str::to_string).collect()
+}
+fn edit_distance(a:&str,b:&str)->usize{
+ let aa:Vec<char>=a.chars().collect();let bb:Vec<char>=b.chars().collect();
+ let mut prev:(Vec<usize>)=(0..=bb.len()).collect();
+ for (i,ca) in aa.iter().enumerate(){
+  let mut cur=vec![i+1;bb.len()+1];
+  for (j,cb) in bb.iter().enumerate(){
+   cur[j+1]=(prev[j+1]+1).min(cur[j]+1).min(prev[j]+usize::from(ca!=cb));
+  }
+  prev=cur;
+ }
+ prev[bb.len()]
+}
+fn fuzzy_title_score(query:&str,title:&str)->f64{
+ let wanted=search_tokens(query);let actual=search_tokens(title);
+ if wanted.is_empty()||actual.is_empty(){return 0.0}
+ let mut total=0.0;
+ for token in &wanted{
+  let best=actual.iter().map(|candidate|{
+   if candidate==token{1.0}else{
+    let distance=edit_distance(token,candidate);
+    let longest=token.chars().count().max(candidate.chars().count()).max(1);
+    1.0-(distance as f64/longest as f64)
+   }
+  }).fold(0.0,f64::max);
+  total+=best;
+ }
+ total/wanted.len() as f64
+}
 #[tauri::command]
 pub async fn discover_steam_catalog(query:String,country:String)->Result<Vec<CatalogGame>,String>{
  let cc=match country.as_str(){"RU"|"US"|"SE"|"DE"|"GB"=>country.as_str(),_=>"auto"};
@@ -121,26 +153,37 @@ pub async fn discover_steam_catalog(query:String,country:String)->Result<Vec<Cat
   for item in items.into_iter().take(30){if let Some(game)=steam_item(&item,cc){games.push(game)}}
   return Ok(games);
  }
- // Steam indexes localized titles differently. Search in both languages and merge by AppID.
+ // Search original phrase and individual words. This recovers results when one part of a title is mistyped.
+ let mut terms=vec![q.to_string()];
+ for token in search_tokens(q).into_iter().filter(|t|t.chars().count()>=3){
+  if !terms.iter().any(|existing|existing.eq_ignore_ascii_case(&token)){terms.push(token);}
+ }
+ terms.truncate(5);
  let mut items_by_id=std::collections::BTreeMap::<u64,Value>::new();
  let mut errors=Vec::new();
- for language in ["english","russian"] {
-  let endpoint=format!("https://store.steampowered.com/api/storesearch/?term={}&l={language}{}",urlencoding::encode(q),if cc=="auto"{String::new()}else{format!("&cc={cc}")});
-  match client.get(endpoint).send().await {
-   Ok(response)=>match response.error_for_status(){
-    Ok(response)=>match response.json::<Value>().await{
-     Ok(data)=>if let Some(items)=data["items"].as_array(){for item in items.iter().take(30){if let Some(id)=item["id"].as_u64(){items_by_id.entry(id).or_insert_with(||item.clone());}}},
-     Err(e)=>errors.push(format!("{language}: {e}"))
+ for term in &terms {
+  for language in ["english","russian"] {
+   let endpoint=format!("https://store.steampowered.com/api/storesearch/?term={}&l={language}{}",urlencoding::encode(term),if cc=="auto"{String::new()}else{format!("&cc={cc}")});
+   match client.get(endpoint).send().await {
+    Ok(response)=>match response.error_for_status(){
+     Ok(response)=>match response.json::<Value>().await{
+      Ok(data)=>if let Some(items)=data["items"].as_array(){for item in items.iter().take(30){if let Some(id)=item["id"].as_u64(){items_by_id.entry(id).or_insert_with(||item.clone());}}},
+      Err(e)=>errors.push(format!("{language}/{term}: {e}"))
+     },
+     Err(e)=>errors.push(format!("{language}/{term}: {e}"))
     },
-    Err(e)=>errors.push(format!("{language}: {e}"))
-   },
-   Err(e)=>errors.push(format!("{language}: {e}"))
+    Err(e)=>errors.push(format!("{language}/{term}: {e}"))
+   }
   }
  }
  if items_by_id.is_empty() && !errors.is_empty(){return Err(format!("Steam search failed: {}",errors.join("; ")))}
- let mut games=Vec::new();
- for (_,item) in items_by_id.into_iter().take(50){if let Some(game)=steam_item(&item,cc){games.push(game)}}
- Ok(games)
+ let mut ranked=items_by_id.into_values().filter_map(|item|{
+  let game=steam_item(&item,cc)?;
+  let score=fuzzy_title_score(q,&game.title);
+  if score>=0.58{Some((score,game))}else{None}
+ }).collect::<Vec<_>>();
+ ranked.sort_by(|a,b|b.0.partial_cmp(&a.0).unwrap_or(std::cmp::Ordering::Equal).then_with(||a.1.title.cmp(&b.1.title)));
+ Ok(ranked.into_iter().take(50).map(|(_,game)|game).collect())
 }
 #[tauri::command]
 pub fn discover_providers(app:tauri::AppHandle)->Result<Vec<ProviderInfo>,String>{let c=super::db(&app)?;ensure_seeded(&c)?;Ok(ProviderRegistry::new().list())}
