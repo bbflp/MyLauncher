@@ -21,3 +21,22 @@ button,.game{transition:background .18s,color .18s,box-shadow .18s,border-color 
 
 .galleryhero{height:clamp(240px,36vh,520px);margin-bottom:24px;position:relative;overflow:hidden}.galleryhero>img,.cinema-library .cinemahero>img{animation:featurefade .35s ease-out}@keyframes featurefade{from{opacity:.35}to{opacity:1}}.galleryhero .herocontrols{position:absolute;bottom:16px;right:16px;display:flex;align-items:center;gap:4px;z-index:2}.herocontrols button{padding:4px 10px;background:#1119;border:0}.herocontrols button.selected{color:var(--accent)}
 .layout-cinema .cinema-library{min-height:calc(100vh - 180px);display:flex;flex-direction:column;justify-content:flex-end;isolation:isolate}.layout-cinema .cinema-library .cinemahero{position:static;min-height:0;margin:0;padding:0;border:0;background:none;overflow:visible}.cinema-library .cinemahero>img{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;z-index:-3;pointer-events:none}.cinema-library .cinemahero::after{content:'';position:fixed;inset:0;background:linear-gradient(0deg,#080b12 0%,#080b12bb 24%,transparent 80%),linear-gradient(90deg,#080b1288,transparent 70%);z-index:-2;pointer-events:none}.layout-cinema .cinema-library .cinemahero>.featuretext{position:relative;background:none;padding:24px 0;max-width:75%;text-shadow:0 2px 12px #000}.featuretext h2{font-size:clamp(28px,4vw,64px);margin:8px 0 20px}.cinema-library .librarytoolbar{margin-bottom:10px}.cinemastrip{display:flex;align-items:center;gap:12px;overflow-x:auto;padding:12px 4px 18px;scroll-snap-type:x proximity}.cinemastrip button{flex:0 0 clamp(80px,7vw,140px);aspect-ratio:3/4;padding:0;overflow:hidden;border:2px solid transparent;border-radius:var(--cover-radius);scroll-snap-align:center;background:#202630}.cinemastrip button img{width:100%;height:100%;object-fit:cover;display:block}.cinemastrip button.selected{border-color:var(--accent);box-shadow:0 0 12px color-mix(in srgb,var(--accent) 45%,transparent);transform:scale(1.05)}.cinema-library .modal{z-index:100}.cinema-library .libraryoptions{z-index:30}.cinema-library .libraryoptionpanel{top:auto;bottom:48px}
+
+/* r0.9.5: Cinema/Gallery banner and navigation layout fixes */
+.featureactions{display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin-top:16px}
+.featureactions button{min-width:104px}
+.cinemahero .featuretext{max-width:100%;padding:32px!important}
+.cinemahero .featureactions{gap:14px}
+.cinemastrip{scrollbar-width:none;overscroll-behavior-x:contain;touch-action:pan-x}
+.cinemastrip::-webkit-scrollbar{display:none;width:0;height:0}
+.layout-cinema>aside{position:relative;left:auto;bottom:auto;transform:none;order:2;flex:0 0 auto;width:max-content;max-width:calc(100% - 24px);margin:8px auto 12px;z-index:5}
+.layout-cinema>section{order:1;flex:1 1 auto;min-height:0;padding:8px 24px 12px}
+.layout-cinema .cinema-library{min-height:calc(100vh - 190px);padding-bottom:8px}
+.layout-cinema .cinemastrip{max-width:100%;flex-shrink:0}
+.layout-cinema header,.layout-gallery header{position:relative;z-index:8;opacity:1;filter:none;color:#f2f6f8}
+.layout-cinema header>span,.layout-gallery header>span{opacity:1;color:#f2f6f8;text-shadow:0 1px 5px #000b}
+.layout-cinema header .avatartrigger,.layout-cinema header .avatartrigger img,.layout-cinema header .avatartrigger .minifallback,.layout-gallery header .avatartrigger,.layout-gallery header .avatartrigger img,.layout-gallery header .avatartrigger .minifallback{opacity:1!important;filter:none!important}
+.galleryhero>img{opacity:1;object-fit:cover;object-position:center}
+.galleryhero .featuretext{max-width:100%;padding:32px!important}
+.galleryhero .featuretext>p{color:#fff;opacity:1;text-shadow:0 1px 6px #000}
+.galleryhero .featureactions{gap:12px}
