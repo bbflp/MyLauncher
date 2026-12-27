@@ -14,6 +14,7 @@ fn open_releases() -> Result<(), String> {
  Ok(())
 }
 mod updater;
+mod steam;
 use tauri::Manager;
 fn db(app: &tauri::AppHandle) -> Result<rusqlite::Connection,String> {
  let dir=app.path().app_data_dir().map_err(|e|e.to_string())?;
@@ -36,6 +37,7 @@ fn save_library(app:tauri::AppHandle,data:String)->Result<(),String>{
 }
 #[tauri::command]
 fn launch_game(path:String)->Result<(),String>{
+ if let Some(id)=path.strip_prefix("steam://rungameid/"){if !id.is_empty() && id.bytes().all(|b|b.is_ascii_digit()){std::process::Command::new("explorer.exe").arg(&path).spawn().map_err(|e|e.to_string())?;return Ok(())}}
  let p=std::path::Path::new(&path);
  if !p.is_file() || !p.extension().and_then(|s|s.to_str()).map(|s|s.eq_ignore_ascii_case("exe")).unwrap_or(false){return Err("Укажите существующий EXE-файл".into())}
  let mut cmd=std::process::Command::new(p);
@@ -43,4 +45,4 @@ fn launch_game(path:String)->Result<(),String>{
  cmd.spawn().map_err(|e|e.to_string())?;
  Ok(())
 }
-fn main(){tauri::Builder::default().invoke_handler(tauri::generate_handler![check_update,open_releases,updater::install_update,load_library,save_library,launch_game]).run(tauri::generate_context!()).expect("MyLauncher failed");}
+fn main(){tauri::Builder::default().invoke_handler(tauri::generate_handler![check_update,open_releases,updater::install_update,load_library,save_library,launch_game,steam::scan_steam]).run(tauri::generate_context!()).expect("MyLauncher failed");}
