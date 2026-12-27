@@ -154,8 +154,12 @@ fn main() {
             use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut};
             let alt_c = Shortcut::new(Some(Modifiers::ALT), Code::KeyC);
             let alt_x = Shortcut::new(Some(Modifiers::ALT), Code::KeyX);
-            app.global_shortcut().register(alt_c)?;
-            app.global_shortcut().register(alt_x)?;
+            if let Err(error) = app.global_shortcut().register(alt_c) {
+                eprintln!("Could not register Alt+C overlay shortcut: {error}");
+            }
+            if let Err(error) = app.global_shortcut().register(alt_x) {
+                eprintln!("Could not register Alt+X overlay shortcut: {error}");
+            }
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
