@@ -19,7 +19,7 @@ pub fn scan_steam()->Result<Vec<serde_json::Value>,String>{
  let Ok(s)=fs::read_to_string(&p)else{continue};let fields=pairs(&s);let get=|k:&str|fields.iter().find(|(a,_)|a==k).map(|(_,b)|b.as_str()).unwrap_or("");
  let id=get("appid");let name=get("name");let dir=get("installdir");if id.is_empty()||!id.bytes().all(|b|b.is_ascii_digit())||name.is_empty()||dir.is_empty()||!lib.join("steamapps/common").join(dir).is_dir()||!seen.insert(id.to_owned()){continue}
  let mut cover=String::new();for root in &roots{let cache=root.join("appcache/librarycache");let mut candidates=vec![cache.join(format!("{id}_library_600x900.jpg")),cache.join(id).join("library_600x900.jpg")];if let Ok(ds)=fs::read_dir(cache.join(id)){for d in ds.flatten(){candidates.push(d.path().join("library_600x900.jpg"));}}for c in candidates{if let Ok(b)=fs::read(c){if b.len()<8_000_000{cover=format!("data:image/jpeg;base64,{}",base64::engine::general_purpose::STANDARD.encode(b));break}}}if !cover.is_empty(){break}}
- games.push(serde_json::json!({"id":format!("steam-{id}"),"name":name,"path":format!("steam://rungameid/{id}"),"cover":cover,"source":"Steam","favorite":false,"last":0}));
+ games.push(serde_json::json!({"id":format!("steam-{id}"),"name":name,"path":format!("steam://rungameid/{id}"),"cover":cover,"installDir":lib.join("steamapps/common").join(dir).to_string_lossy(),"source":"Steam","favorite":false,"last":0}));
  }}
  Ok(games)
 }

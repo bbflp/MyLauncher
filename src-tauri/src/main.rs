@@ -15,6 +15,7 @@ fn open_releases() -> Result<(), String> {
 }
 mod updater;
 mod steam;
+mod activity;
 use tauri::Manager;
 fn db(app: &tauri::AppHandle) -> Result<rusqlite::Connection,String> {
  let dir=app.path().app_data_dir().map_err(|e|e.to_string())?;
@@ -45,4 +46,4 @@ fn launch_game(path:String)->Result<(),String>{
  cmd.spawn().map_err(|e|e.to_string())?;
  Ok(())
 }
-fn main(){tauri::Builder::default().invoke_handler(tauri::generate_handler![check_update,open_releases,updater::install_update,load_library,save_library,launch_game,steam::scan_steam]).run(tauri::generate_context!()).expect("MyLauncher failed");}
+fn main(){tauri::Builder::default().invoke_handler(tauri::generate_handler![check_update,open_releases,updater::install_update,load_library,save_library,launch_game,steam::scan_steam,activity::track_game,activity::sessions]).run(tauri::generate_context!()).expect("MyLauncher failed");}
