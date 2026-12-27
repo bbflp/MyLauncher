@@ -174,8 +174,8 @@ A game details page shows metadata, official source link, available offers, plat
 - [x] Add an isolated Discover page and navigation entry.
 - [x] Implement grid/list, search, genre/platform filters, sorting, and game details.
 - [x] Add clearly labelled local demo fixtures; no fake download actions.
-- [ ] Move catalog persistence into dedicated SQLite tables and add migrations.
-- [ ] Add Rust-side provider registry and CatalogService before connecting live sources.
+- [x] Move catalog persistence into dedicated SQLite tables and add schema migration (user_version=1).
+- [x] Add a Rust-side provider registry and Tauri catalog commands; live source adapters remain the next task.
 - No download execution in this milestone.
 
 ### r1.1 - Real catalog providers
