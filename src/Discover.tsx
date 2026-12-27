@@ -17,12 +17,17 @@ export default function Discover() {
   React.useEffect(() => { localStorage.setItem('discoverMode', mode); }, [mode]);
   React.useEffect(() => {
     let active = true;
+    invoke<ProviderInfo[]>('discover_providers').then(sources => { if (active) setProviders(sources); })
+      .catch(e => { if (active) setError(String(e)); });
+    return () => { active = false; };
+  }, []);
+  React.useEffect(() => {
+    let active = true;
     setLoading(true); setError('');
     Promise.all([
       invoke<CatalogGame[]>('discover_catalog', { query, genre, platform, sort }),
-      invoke<CatalogGame[]>('discover_catalog', { query: '', genre: 'all', platform: 'all', sort: 'title' }),
-      invoke<ProviderInfo[]>('discover_providers')
-    ]).then(([games, all, sources]) => { if (active) { setResults(games); setAllGames(all); setProviders(sources); } })
+      invoke<CatalogGame[]>('discover_catalog', { query: '', genre: 'all', platform: 'all', sort: 'title' })
+    ]).then(([games, all]) => { if (active) { setResults(games); setAllGames(all); } })
       .catch(e => { if (active) setError(String(e)); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
