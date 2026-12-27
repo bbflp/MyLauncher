@@ -10,6 +10,7 @@ export default function Discover() {
   const [sort, setSort] = React.useState<'title' | 'updated'>('title');
   const [selected, setSelected] = React.useState<CatalogGame | null>(null);
   const [results, setResults] = React.useState<CatalogGame[]>([]);
+  const [allGames, setAllGames] = React.useState<CatalogGame[]>([]);
   const [providers, setProviders] = React.useState<ProviderInfo[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState('');
@@ -19,14 +20,15 @@ export default function Discover() {
     setLoading(true); setError('');
     Promise.all([
       invoke<CatalogGame[]>('discover_catalog', { query, genre, platform, sort }),
+      invoke<CatalogGame[]>('discover_catalog', { query: '', genre: 'all', platform: 'all', sort: 'title' }),
       invoke<ProviderInfo[]>('discover_providers')
-    ]).then(([games, sources]) => { if (active) { setResults(games); setProviders(sources); } })
+    ]).then(([games, all, sources]) => { if (active) { setResults(games); setAllGames(all); setProviders(sources); } })
       .catch(e => { if (active) setError(String(e)); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [query, genre, platform, sort]);
-  const genres = Array.from(new Set(results.flatMap(game => game.genres))).sort((a,b) => a.localeCompare(b, 'ru'));
-  const platforms = Array.from(new Set(results.flatMap(game => game.platforms))).sort();
+  const genres = Array.from(new Set(allGames.flatMap(game => game.genres))).sort((a,b) => a.localeCompare(b, 'ru'));
+  const platforms = Array.from(new Set(allGames.flatMap(game => game.platforms))).sort();
   const visible = results;
 
   return <div className="discover-page">
