@@ -47,7 +47,8 @@ pub fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
     tray.build(app)?;
 
     if let Some(main) = app.get_webview_window("main") {
-        main.on_window_event(|window, event| {
+        let window = main.clone();
+        main.on_window_event(move |event| {
             if let WindowEvent::CloseRequested { api, .. } = event {
                 api.prevent_close();
                 let _ = window.hide();
