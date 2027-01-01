@@ -1,1 +1,11 @@
-{"identifier":"default","windows":["main","overlay"],"permissions":["core:default"]}
+{
+  "identifier": "default",
+  "windows": [
+    "main",
+    "overlay"
+  ],
+  "permissions": [
+    "core:default",
+    "core:window:allow-is-visible"
+  ]
+}

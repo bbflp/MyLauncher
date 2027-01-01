@@ -37,6 +37,7 @@ fn open_releases() -> Result<(), String> {
 }
 
 mod activity;
+mod overlay_tools;
 mod catalog;
 mod runtime;
 mod steam;
@@ -175,6 +176,10 @@ fn main() {
             steam::scan_steam,
             activity::track_game,
             activity::sessions,
+            activity::current_session,
+            overlay_tools::hardware,
+            overlay_tools::load_note,
+            overlay_tools::save_note,
             catalog::discover_catalog,
             catalog::discover_steam_catalog,
             catalog::discover_providers

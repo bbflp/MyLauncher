@@ -1,6 +1,8 @@
 import React from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import './overlay.css';
+import { getCurrentWindow } from '@tauri-apps/api/window';
+import { Notes } from './Notes';
 
 type Section = 'overview' | 'music' | 'hardware' | 'notes' | 'tools';
 
@@ -15,6 +17,31 @@ const sections: { id: Section; label: string; icon: string }[] = [
 export default function OverlayApp() {
   const [active, setActive] = React.useState<Section>('overview');
 
+  const [hw,setHw]=React.useState<{cpu:number;ram:number;total:number}|null>(null);
+  const [session,setSession]=React.useState<{id:string;name:string;start:number}|null>(null);
+  const [clock,setClock]=React.useState(Date.now());
+  React.useEffect(()=>{
+    let stopped=false, busy=false;
+    const tick=async()=>{
+      if(busy||stopped)return;
+      busy=true;
+      try{
+        if(!await getCurrentWindow().isVisible())return;
+        const [h,g]=await Promise.all([invoke<{cpu:number;ram:number;total:number}>('hardware'),invoke<{id:string;name:string;start:number}|null>('current_session')]);
+        if(!stopped){setHw(h);setSession(g);setClock(Date.now());}
+      }catch{if(!stopped)setHw(null);}finally{busy=false;}
+    };
+    void tick();const timer=setInterval(tick,2000);
+    return()=>{stopped=true;clearInterval(timer);};
+  },[]);
+  const elapsed=session?Math.max(0,Math.floor(clock/1000-session.start)):0;
+  const duration=[Math.floor(elapsed/3600),Math.floor(elapsed/60)%60,elapsed%60].map(n=>String(n).padStart(2,'0')).join(':');
+  const metrics=<div className="overlay-stat-grid">
+    <article><small>CPU LOAD</small><strong>{hw?Math.round(hw.cpu)+'%':'--'}</strong><span>Общая загрузка</span></article>
+    <article><small>RAM</small><strong>{hw?(hw.ram/1073741824).toFixed(1)+' GB':'--'}</strong><span>{hw?'Из '+(hw.total/1073741824).toFixed(1)+' GB':'Нет данных'}</span></article>
+    <article><small>FPS</small><strong>--</strong><span>Не подключён</span></article>
+    <article><small>GPU</small><strong>--</strong><span>Не подключён</span></article>
+  </div>;
   React.useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') void invoke('hide_overlay');
@@ -29,7 +56,7 @@ export default function OverlayApp() {
       <section className="overlay-frame">
         <header className="overlay-topbar">
           <div className="overlay-brand"><span className="overlay-mark">M</span><div><strong>MYLAUNCHER</strong><small>GAME CONTROL CENTER</small></div></div>
-          <div className="overlay-context"><span className="live-dot" /> RUNTIME FOUNDATION <span className="overlay-divider">/</span> PREVIEW</div>
+          <div className="overlay-context"><span className="live-dot" /> OVERLAY TOOLS <span className="overlay-divider">/</span> 1.3.0</div>
           <button className="overlay-close" onClick={() => void invoke('hide_overlay')}>Вернуться в игру <kbd>ESC</kbd></button>
         </header>
 
@@ -46,22 +73,17 @@ export default function OverlayApp() {
           <div className="overlay-content">
             {active === 'overview' && (
               <>
-                <div className="overlay-heading"><div><p>MYLAUNCHER / OVERLAY</p><h1>Игровой центр</h1><span>Быстрые инструменты, не покидая игру.</span></div><div className="overlay-session"><small>ИГРОВАЯ СЕССИЯ</small><strong>Ожидание запуска</strong><span>Таймер подключим к Session Manager</span></div></div>
-                <div className="overlay-stat-grid">
-                  <article><small>FPS</small><strong>--</strong><span>Подключим в r0.8</span></article>
-                  <article><small>GPU LOAD</small><strong>--</strong><span>Подключим в r0.8</span></article>
-                  <article><small>CPU LOAD</small><strong>--</strong><span>Подключим в r0.8</span></article>
-                  <article><small>RAM</small><strong>--</strong><span>Подключим в r0.8</span></article>
-                </div>
+                <div className="overlay-heading"><div><p>MYLAUNCHER / OVERLAY</p><h1>Игровой центр</h1><span>Быстрые инструменты, не покидая игру.</span></div><div className="overlay-session"><small>ИГРОВАЯ СЕССИЯ</small><strong>{session?.name||'Ожидание запуска'}</strong><span>{session?duration:'Нет отслеживаемой игры'}</span></div></div>
+                {metrics}
                 <div className="overlay-lower-grid">
-                  <article className="overlay-feature-card"><div className="overlay-card-kicker">01 / MUSIC ENGINE</div><div className="overlay-card-title">BBFLP Music</div><p>Локальная музыкальная библиотека и управление воспроизведением появятся в r0.9.</p><span className="overlay-status">MODULE PLANNED</span></article>
-                  <article className="overlay-feature-card"><div className="overlay-card-kicker">02 / SESSION TOOLS</div><div className="overlay-card-title">Игровая сессия</div><p>Заметки, история и статистика будут привязаны к текущей игре.</p><span className="overlay-status">MODULE PLANNED</span></article>
+                  <article className="overlay-feature-card"><div className="overlay-card-kicker">01 / MUSIC ENGINE</div><div className="overlay-card-title">BBFLP Music</div><p>Локальная музыкальная библиотека и управление воспроизведением появятся в будущем обновлении.</p><span className="overlay-status">MODULE PLANNED</span></article>
+                  <article className="overlay-feature-card"><div className="overlay-card-kicker">02 / SESSION TOOLS</div><div className="overlay-card-title">Игровая сессия</div><p>Заметки сохраняются отдельно для каждой отслеживаемой игры.</p><span className="overlay-status">MODULE PLANNED</span></article>
                 </div>
               </>
             )}
-            {active === 'music' && <div className="overlay-empty"><span>♫</span><h2>BBFLP Music</h2><p>Музыкальный движок будет подключён на этапе r0.9. Локальное воспроизведение останется доступно без интернета.</p></div>}
-            {active === 'hardware' && <div className="overlay-empty"><span>⌁</span><h2>Hardware Monitor</h2><p>Сбор FPS, Frame Time, CPU, GPU, RAM и температур подключим в r0.8. Пока не показываем выдуманные показатели.</p></div>}
-            {active === 'notes' && <div className="overlay-empty"><span>▤</span><h2>Быстрые заметки</h2><p>Локальное сохранение и привязка заметок к играм появятся в следующем этапе инструментов.</p></div>}
+            {active === 'music' && <div className="overlay-empty"><span>♫</span><h2>BBFLP Music</h2><p>Музыкальный движок будет подключён в будущем обновлении. Локальное воспроизведение останется доступно без интернета.</p></div>}
+            {active === 'hardware' && metrics}
+            {active === 'notes' && <Notes key={session?.id||'general'} id={session?.id||'general'} name={session?.name||'Общие заметки'} />}
             {active === 'tools' && <div className="overlay-empty"><span>⌘</span><h2>Инструменты</h2><p>Скриншоты, аудиомикшер и сетевые показатели будут добавляться отдельными модулями.</p></div>}
           </div>
         </div>
