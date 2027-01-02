@@ -4,6 +4,7 @@ use std::{
     sync::{Mutex, OnceLock},
 };
 use sysinfo::System;
+use tauri::Manager;
 use nvml_wrapper::Nvml;
 
 struct PresentCapture {
@@ -30,7 +31,10 @@ fn capture_fps(app: &tauri::AppHandle, pid: Option<u32>) -> (Option<f64>, String
         return (None, "Ожидание игры".into());
     };
 
-    let needs_start = capture.as_ref().map(|c| c.pid != pid || c.child.try_wait().ok().flatten().is_some()).unwrap_or(true);
+    let needs_start = match capture.as_mut() {
+        Some(c) => c.pid != pid || c.child.try_wait().map(|v| v.is_some()).unwrap_or(true),
+        None => true,
+    };
     if needs_start {
         stop_capture(&mut capture);
         let Ok(resources) = app.path().resource_dir() else { return (None, "PresentMon недоступен".into()) };
