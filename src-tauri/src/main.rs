@@ -173,6 +173,8 @@ fn main() {
             show_main_window,
             toggle_overlay,
             hide_overlay,
+            runtime::set_overlay_margin,
+            runtime::set_overlay_glass,
             steam::scan_steam,
             activity::track_game,
             activity::sessions,
