@@ -173,6 +173,7 @@ fn main() {
             activity::sessions,
             activity::current_session,
             overlay_tools::hardware,
+            overlay_tools::choose_presentmon,
             overlay_tools::load_note,
             overlay_tools::save_note,
             catalog::discover_catalog,
