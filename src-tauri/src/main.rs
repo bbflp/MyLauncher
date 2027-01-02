@@ -152,15 +152,7 @@ fn main() {
         )
         .setup(|app| {
             runtime::setup(app)?;
-            use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut};
-            let alt_c = Shortcut::new(Some(Modifiers::ALT), Code::KeyC);
-            let alt_x = Shortcut::new(Some(Modifiers::ALT), Code::KeyX);
-            if let Err(error) = app.global_shortcut().register(alt_c) {
-                eprintln!("Could not register Alt+C overlay shortcut: {error}");
-            }
-            if let Err(error) = app.global_shortcut().register(alt_x) {
-                eprintln!("Could not register Alt+X overlay shortcut: {error}");
-            }
+            if let Err(error) = runtime::register_shortcuts(app.handle()) { eprintln!("Could not register overlay shortcuts: {error}"); }
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -173,6 +165,9 @@ fn main() {
             show_main_window,
             toggle_overlay,
             hide_overlay,
+            runtime::set_overlay_margin,
+            runtime::set_overlay_glass,
+            runtime::set_overlay_shortcuts,
             steam::scan_steam,
             activity::track_game,
             activity::sessions,

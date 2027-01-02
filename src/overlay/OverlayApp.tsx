@@ -16,6 +16,7 @@ const sections: { id: Section; label: string; icon: string }[] = [
 
 export default function OverlayApp() {
   const [active, setActive] = React.useState<Section>('overview');
+  React.useEffect(()=>{let stopped=false;const apply=()=>{try{const p=JSON.parse(localStorage.getItem('overlayPrefs')||'{}');document.documentElement.style.setProperty('--overlay-panel-alpha',String(Math.max(0,Math.min(40,Number(p.panelOpacity??18)))/100));}catch{}};apply();const timer=setInterval(apply,1200);return()=>{stopped=true;clearInterval(timer);};},[]);
 
   const [hw,setHw]=React.useState<{cpu:number;ram:number;total:number}|null>(null);
   const [session,setSession]=React.useState<{id:string;name:string;start:number}|null>(null);
@@ -52,7 +53,7 @@ export default function OverlayApp() {
 
   return (
     <main className="overlay-root">
-      <div className="overlay-atmosphere" />
+
       <section className="overlay-frame">
         <header className="overlay-topbar">
           <div className="overlay-brand"><span className="overlay-mark">M</span><div><strong>MYLAUNCHER</strong><small>GAME CONTROL CENTER</small></div></div>

@@ -64,3 +64,5 @@ main.layout-cinema>section>.content{display:flex;flex:1 1 auto;flex-direction:co
 .discover-price-row span{font-size:10px;font-weight:700;color:#fff;background:#b84b37;border-radius:5px;padding:3px 6px}
 .discover-games.list .discover-price-row{margin-top:0}
 .discover-region select{max-width:180px}
+
+.settings-tabs{display:flex;gap:8px;margin:0 0 14px;padding:4px;border:1px solid #ffffff16;border-radius:13px;width:max-content;background:#ffffff06}.settings-tabs button{min-width:120px}.overlay-settings{width:min(760px,100%);display:grid;gap:14px}.overlay-settings-kicker{font-size:10px;letter-spacing:2px;color:var(--accent);margin:0}.overlay-settings h2{font-size:30px;font-weight:550;margin:0}.overlay-settings-intro{margin:0 0 8px}.overlay-settings h3{margin:18px 0 2px;padding-bottom:9px;border-bottom:1px solid #ffffff20;font-size:15px;font-weight:550}.overlay-setting{display:grid;grid-template-columns:1fr auto;gap:8px 18px;max-width:620px}.overlay-setting input{grid-column:1/-1;width:100%;accent-color:var(--accent)}.overlay-setting small{grid-column:1/-1;text-align:left;color:#93a6ad}
