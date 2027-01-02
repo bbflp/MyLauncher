@@ -6,7 +6,7 @@ export default function Library({layout='classic'}:{layout?:string}){
  React.useEffect(()=>{invoke<string>('load_library').then(s=>{S(JSON.parse(s));R(true)}).catch(e=>E(String(e)))},[]);
  async function save(next:Game[]){B(true);E('');try{await invoke('save_library',{data:JSON.stringify(next)});S(next);return true}catch(e){E(String(e));return false}finally{B(false)}}
  async function scan(){B(true);E('');try{const found=await invoke<Game[]>('scan_steam');const next=[...games];for(const g of found){const i=next.findIndex(x=>x.id===g.id);if(i<0)next.push(g);else next[i]={...g,...next[i],installDir:g.installDir||next[i].installDir,cover:next[i].cover||g.cover}}await save(next);if(!found.length)E('Установленные игры Steam не найдены')}catch(e){E(String(e))}finally{B(false)}}
- async function play(g:Game){B(true);try{await invoke('launch_game',{path:g.path});await save(games.map(x=>x.id===g.id?{...x,last:Date.now()}:x));await invoke('track_game',{id:g.id,name:g.name,dir:g.installDir||(!g.path.startsWith('steam:')?g.path.replace(/[\\/][^\\/]+$/,''):'')})}catch(e){E(String(e))}finally{B(false)}}
+ async function play(g:Game){B(true);try{await invoke('launch_game',{path:g.path});await save(games.map(x=>x.id===g.id?{...x,last:Date.now()}:x));}catch(e){E(String(e))}finally{B(false)}}
  const [sessions,SS]=React.useState<{id:string;seconds:number}[]>([]);React.useEffect(()=>{const refresh=()=>invoke<{id:string;seconds:number}[]>('sessions').then(SS).catch(()=>{});void refresh();const timer=setInterval(refresh,5000);return()=>clearInterval(timer)},[]);
  const [selected,Select]=React.useState(''),[slide,Slide]=React.useState(0),[paused,Pause]=React.useState(false);
  const highlights=React.useMemo(()=>[...games].sort((a,b)=>b.last-a.last).slice(0,8),[games]);
