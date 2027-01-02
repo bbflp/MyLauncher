@@ -15,6 +15,7 @@ const sections: { id: Section; label: string; icon: string }[] = [
 ];
 
 export default function OverlayApp() {
+  const [noteScope,setNoteScope]=React.useState<'game'|'general'>('game');
   const [active, setActive] = React.useState<Section>('overview');
   React.useEffect(()=>{let stopped=false;const apply=()=>{try{const p=JSON.parse(localStorage.getItem('overlayPrefs')||'{}');document.documentElement.style.setProperty('--overlay-panel-alpha',String(Math.max(0,Math.min(40,Number(p.panelOpacity??18)))/100));}catch{}};apply();const timer=setInterval(apply,1200);return()=>{stopped=true;clearInterval(timer);};},[]);
 
@@ -57,7 +58,7 @@ export default function OverlayApp() {
       <section className="overlay-frame">
         <header className="overlay-topbar">
           <div className="overlay-brand"><span className="overlay-mark">M</span><div><strong>MYLAUNCHER</strong><small>GAME CONTROL CENTER</small></div></div>
-          <div className="overlay-context"><span className="live-dot" /> OVERLAY TOOLS <span className="overlay-divider">/</span> 1.5.2</div>
+          <div className="overlay-context"><span className="live-dot" /> OVERLAY TOOLS <span className="overlay-divider">/</span> 1.6.0</div>
           <button className="overlay-close" onClick={() => void invoke('hide_overlay')}>Вернуться в игру <kbd>ESC</kbd></button>
         </header>
 
@@ -84,7 +85,7 @@ export default function OverlayApp() {
             )}
             {active === 'music' && <div className="overlay-empty"><span>♫</span><h2>BBFLP Music</h2><p>Музыкальный движок будет подключён в будущем обновлении. Локальное воспроизведение останется доступно без интернета.</p></div>}
             {active === 'hardware' && metrics}
-            {active === 'notes' && <Notes key={session?.id||'general'} id={session?.id||'general'} name={session?.name||'Общие заметки'} />}
+            {active === 'notes' && <><div className="overlay-nav" style={{display:'flex',flexDirection:'row',gap:12,marginBottom:16}}><button className={noteScope==='general'||!session?'selected':''} onClick={()=>setNoteScope('general')}>Общие заметки</button><button disabled={!session} className={noteScope==='game'&&session?'selected':''} onClick={()=>setNoteScope('game')}>Заметки игры</button></div><Notes key={noteScope==='game'&&session?session.id:'general'} id={noteScope==='game'&&session?session.id:'general'} name={noteScope==='game'&&session?session.name:'Общие заметки'} /></>}
             {active === 'tools' && <div className="overlay-empty"><span>⌘</span><h2>Инструменты</h2><p>Скриншоты, аудиомикшер и сетевые показатели будут добавляться отдельными модулями.</p></div>}
           </div>
         </div>
