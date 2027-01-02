@@ -26,8 +26,6 @@ pub fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
     fit_overlay(app.handle(), margin);
     #[cfg(target_os = "windows")]
     if let Some(window) = app.get_webview_window("overlay") { let _ = window_vibrancy::apply_blur(&window, Some((14, 18, 24, glass))); }
-    #[cfg(target_os = "windows")]
-    if let Some(window) = app.get_webview_window("overlay") { let _ = window_vibrancy::apply_blur(&window, Some((14, 18, 24, 110))); }
 
     let open = MenuItem::with_id(app, "open", "Открыть MyLauncher", true, None::<&str>)?;
     let overlay = MenuItem::with_id(app, "overlay", "Показать оверлей", true, None::<&str>)?;
