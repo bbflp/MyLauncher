@@ -18,7 +18,7 @@ export default function OverlayApp() {
   const [active, setActive] = React.useState<Section>('overview');
   React.useEffect(()=>{let stopped=false;const apply=()=>{try{const p=JSON.parse(localStorage.getItem('overlayPrefs')||'{}');document.documentElement.style.setProperty('--overlay-panel-alpha',String(Math.max(0,Math.min(40,Number(p.panelOpacity??18)))/100));}catch{}};apply();const timer=setInterval(apply,1200);return()=>{stopped=true;clearInterval(timer);};},[]);
 
-  const [hw,setHw]=React.useState<{cpu:number;ram:number;total:number}|null>(null);
+  const [hw,setHw]=React.useState<{cpu:number;ram:number;total:number;gpu:number|null;gpuName:string|null;vramUsed:number|null;vramTotal:number|null;fps:number|null;fpsStatus:string}|null>(null);
   const [session,setSession]=React.useState<{id:string;name:string;start:number}|null>(null);
   const [clock,setClock]=React.useState(Date.now());
   React.useEffect(()=>{
@@ -28,7 +28,7 @@ export default function OverlayApp() {
       busy=true;
       try{
         if(!await getCurrentWindow().isVisible())return;
-        const [h,g]=await Promise.all([invoke<{cpu:number;ram:number;total:number}>('hardware'),invoke<{id:string;name:string;start:number}|null>('current_session')]);
+        const [h,g]=await Promise.all([invoke<{cpu:number;ram:number;total:number;gpu:number|null;gpuName:string|null;vramUsed:number|null;vramTotal:number|null;fps:number|null;fpsStatus:string}>('hardware'),invoke<{id:string;name:string;start:number}|null>('current_session')]);
         if(!stopped){setHw(h);setSession(g);setClock(Date.now());}
       }catch{if(!stopped)setHw(null);}finally{busy=false;}
     };
@@ -40,8 +40,8 @@ export default function OverlayApp() {
   const metrics=<div className="overlay-stat-grid">
     <article><small>CPU LOAD</small><strong>{hw?Math.round(hw.cpu)+'%':'--'}</strong><span>Общая загрузка</span></article>
     <article><small>RAM</small><strong>{hw?(hw.ram/1073741824).toFixed(1)+' GB':'--'}</strong><span>{hw?'Из '+(hw.total/1073741824).toFixed(1)+' GB':'Нет данных'}</span></article>
-    <article><small>FPS</small><strong>--</strong><span>Не подключён</span></article>
-    <article><small>GPU</small><strong>--</strong><span>Не подключён</span></article>
+    <article><small>FPS</small><strong>{hw?.fps != null ? Math.round(hw.fps) : '--'}</strong><span>{hw?.fpsStatus || 'Ожидание игры'}</span></article>
+    <article><small>GPU LOAD</small><strong>{hw?.gpu != null ? Math.round(hw.gpu)+'%' : '--'}</strong><span>{hw?.gpuName || 'NVIDIA telemetry недоступна'}{hw?.vramUsed != null && hw?.vramTotal != null ? ' · '+(hw.vramUsed/1073741824).toFixed(1)+' / '+(hw.vramTotal/1073741824).toFixed(1)+' GB VRAM' : ''}</span></article>
   </div>;
   React.useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -57,7 +57,7 @@ export default function OverlayApp() {
       <section className="overlay-frame">
         <header className="overlay-topbar">
           <div className="overlay-brand"><span className="overlay-mark">M</span><div><strong>MYLAUNCHER</strong><small>GAME CONTROL CENTER</small></div></div>
-          <div className="overlay-context"><span className="live-dot" /> OVERLAY TOOLS <span className="overlay-divider">/</span> 1.3.0</div>
+          <div className="overlay-context"><span className="live-dot" /> OVERLAY TOOLS <span className="overlay-divider">/</span> 1.5.0</div>
           <button className="overlay-close" onClick={() => void invoke('hide_overlay')}>Вернуться в игру <kbd>ESC</kbd></button>
         </header>
 
