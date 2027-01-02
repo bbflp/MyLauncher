@@ -152,6 +152,7 @@ fn main() {
         )
         .setup(|app| {
             runtime::setup(app)?;
+            activity::start_monitor(app.handle().clone());
             if let Err(error) = runtime::register_shortcuts(app.handle()) { eprintln!("Could not register overlay shortcuts: {error}"); }
             Ok(())
         })
@@ -169,7 +170,6 @@ fn main() {
             runtime::set_overlay_glass,
             runtime::set_overlay_shortcuts,
             steam::scan_steam,
-            activity::track_game,
             activity::sessions,
             activity::current_session,
             overlay_tools::hardware,
