@@ -82,20 +82,23 @@ pub fn start_monitor(app: tauri::AppHandle) {
             system.refresh_processes(ProcessesToUpdate::All, true);
             let found = find_game(&system, &known_games);
 
-            match (active.as_ref(), found) {
-                (Some((active_id, _, row, start)), Some((id, name, pid))) if *active_id == id => {
-                    if let Ok(mut current) = CURRENT.get_or_init(|| Mutex::new(None)).lock() {
-                        *current = Some(serde_json::json!({"id":id,"name":name,"start":*start}));
-                    }
-                    if let Ok(mut active_pid) = ACTIVE_PID.get_or_init(|| Mutex::new(None)).lock() {
-                        *active_pid = Some(pid);
-                    }
-                    if timestamp - last_saved >= 5 {
-                        update_session(&app, *row, *start);
-                        last_saved = timestamp;
+            let active_id = active.as_ref().map(|v| v.0.clone());
+            match found {
+                Some((id, name, pid)) if active_id.as_deref() == Some(id.as_str()) => {
+                    if let Some((_, _, row, start)) = active.as_ref() {
+                        if let Ok(mut current) = CURRENT.get_or_init(|| Mutex::new(None)).lock() {
+                            *current = Some(serde_json::json!({"id":id,"name":name,"start":*start}));
+                        }
+                        if let Ok(mut active_pid) = ACTIVE_PID.get_or_init(|| Mutex::new(None)).lock() {
+                            *active_pid = Some(pid);
+                        }
+                        if timestamp - last_saved >= 5 {
+                            update_session(&app, *row, *start);
+                            last_saved = timestamp;
+                        }
                     }
                 }
-                (_, Some((id, name, pid))) => {
+                Some((id, name, pid)) => {
                     if let Some((_, _, row, start)) = active.take() {
                         update_session(&app, row, start);
                     }
@@ -110,13 +113,10 @@ pub fn start_monitor(app: tauri::AppHandle) {
                         }
                     }
                 }
-                (Some((_, _, row, start)), None) => {
-                    update_session(&app, *row, *start);
-                    active = None;
-                    if let Ok(mut current) = CURRENT.get_or_init(|| Mutex::new(None)).lock() { *current = None; }
-                    if let Ok(mut active_pid) = ACTIVE_PID.get_or_init(|| Mutex::new(None)).lock() { *active_pid = None; }
-                }
-                (None, None) => {
+                None => {
+                    if let Some((_, _, row, start)) = active.take() {
+                        update_session(&app, row, start);
+                    }
                     if let Ok(mut current) = CURRENT.get_or_init(|| Mutex::new(None)).lock() { *current = None; }
                     if let Ok(mut active_pid) = ACTIVE_PID.get_or_init(|| Mutex::new(None)).lock() { *active_pid = None; }
                 }
