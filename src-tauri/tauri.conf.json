@@ -1,6 +1,6 @@
 {
   "productName": "MyLauncher",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "identifier": "com.bbflp.mylauncher",
   "build": {
     "beforeDevCommand": "npm run dev -- --port 1420 --strictPort",
@@ -31,6 +31,9 @@
     "icon": [
       "icons/icon.ico"
     ],
+    "resources": {
+      "resources/PresentMon.exe": "presentmon/PresentMon.exe"
+    },
     "windows": {
       "webviewInstallMode": {
         "type": "offlineInstaller"
