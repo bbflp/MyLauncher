@@ -82,6 +82,14 @@ fn hide_main_window(app: &tauri::AppHandle) {
 }
 
 #[tauri::command]
+async fn choose_game_exe() -> Result<Option<String>, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        rfd::FileDialog::new().add_filter("EXE", &["exe"]).pick_file()
+            .map(|p| p.to_string_lossy().into_owned())
+    }).await.map_err(|e| e.to_string())
+}
+
+#[tauri::command]
 fn launch_game(app: tauri::AppHandle, path: String) -> Result<(), String> {
     if let Some(id) = path.strip_prefix("steam://rungameid/") {
         if !id.is_empty() && id.bytes().all(|b| b.is_ascii_digit()) {
@@ -163,6 +171,7 @@ fn main() {
             load_library,
             save_library,
             launch_game,
+            choose_game_exe,
             show_main_window,
             toggle_overlay,
             hide_overlay,
