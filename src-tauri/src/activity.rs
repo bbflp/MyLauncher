@@ -29,19 +29,52 @@ fn games(app: &tauri::AppHandle) -> Vec<serde_json::Value> {
     serde_json::from_str(&data).unwrap_or_default()
 }
 
+// Windows may expose process paths with the extended \\?\ prefix, while
+// Steam's appmanifest paths do not. Normalize both sides before comparing.
+fn normalize_windows_path(path: &str) -> String {
+    let mut value = path.trim().replace('/', "\\").to_lowercase();
+    if let Some(rest) = value.strip_prefix(r"\\?\unc\") {
+        value = format!(r"\\{}", rest);
+    } else if let Some(rest) = value.strip_prefix(r"\\?\") {
+        value = rest.to_string();
+    } else if let Some(rest) = value.strip_prefix(r"\??\") {
+        value = rest.to_string();
+    }
+    while value.len() > 3 && value.ends_with('\\') {
+        value.pop();
+    }
+    value
+}
+
+fn path_matches(exe: &str, game: &serde_json::Value) -> bool {
+    if let Some(dir) = game.get("installDir").and_then(|v| v.as_str()) {
+        if !dir.trim().is_empty() {
+            let dir = normalize_windows_path(dir);
+            if exe == dir || exe.strip_prefix(&dir).is_some_and(|tail| tail.starts_with('\\')) {
+                return true;
+            }
+        }
+    }
+
+    // Manually-added games store their executable in path, not installDir.
+    if let Some(path) = game.get("path").and_then(|v| v.as_str()) {
+        if !path.starts_with("steam://") && path.to_ascii_lowercase().ends_with(".exe") {
+            return exe == normalize_windows_path(path);
+        }
+    }
+    false
+}
+
 fn find_game(system: &System, games: &[serde_json::Value]) -> Option<(String, String, u32)> {
     for (pid, process) in system.processes() {
         let Some(exe) = process.exe() else { continue };
-        let exe = exe.to_string_lossy().to_lowercase();
+        let exe = normalize_windows_path(&exe.to_string_lossy());
         for game in games {
-            let (Some(id), Some(name), Some(dir)) = (
+            let (Some(id), Some(name)) = (
                 game.get("id").and_then(|v| v.as_str()),
                 game.get("name").and_then(|v| v.as_str()),
-                game.get("installDir").and_then(|v| v.as_str()),
             ) else { continue };
-            if dir.is_empty() { continue; }
-            let prefix = format!("{}\\", dir.trim_end_matches(['\\', '/']).to_lowercase());
-            if exe.starts_with(&prefix) {
+            if path_matches(&exe, game) {
                 return Some((id.to_string(), name.to_string(), pid.as_u32()));
             }
         }
@@ -69,7 +102,7 @@ pub fn start_monitor(app: tauri::AppHandle) {
         let mut system = System::new();
         let mut known_games = Vec::new();
         let mut last_library_read = 0i64;
-        let mut active: Option<(String, String, i64, i64)> = None; // id, name, rowid, start
+        let mut active: Option<(String, String, i64, i64)> = None;
         let mut last_saved = 0i64;
 
         loop {
@@ -81,8 +114,8 @@ pub fn start_monitor(app: tauri::AppHandle) {
 
             system.refresh_processes(ProcessesToUpdate::All, true);
             let found = find_game(&system, &known_games);
-
             let active_id = active.as_ref().map(|v| v.0.clone());
+
             match found {
                 Some((id, name, pid)) if active_id.as_deref() == Some(id.as_str()) => {
                     if let Some((_, _, row, start)) = active.as_ref() {
