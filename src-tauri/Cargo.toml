@@ -1,6 +1,6 @@
 [package]
 name = "mylauncher"
-version = "1.5.1"
+version = "1.5.2"
 edition = "2021"
 
 [build-dependencies]
@@ -27,3 +27,4 @@ flate2 = "1"
 sysinfo = "0.33"
 nvml-wrapper = "0.10"
 window-vibrancy = "0.8.1"
+rfd = "0.15"

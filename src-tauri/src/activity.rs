@@ -65,10 +65,20 @@ fn path_matches(exe: &str, game: &serde_json::Value) -> bool {
     false
 }
 
+fn is_excluded_process(exe: &str) -> bool {
+    let name = std::path::Path::new(exe).file_name()
+        .and_then(|v| v.to_str()).unwrap_or_default();
+    matches!(name,
+        "wallpaper64.exe" | "wallpaper32.exe" | "wallpaper_engine.exe" |
+        "wallpaperengine.exe" | "wallpaper_engine_x64.exe" | "wallpaper64" | "wallpaper32"
+    )
+}
+
 fn find_game(system: &System, games: &[serde_json::Value]) -> Option<(String, String, u32)> {
     for (pid, process) in system.processes() {
         let Some(exe) = process.exe() else { continue };
         let exe = normalize_windows_path(&exe.to_string_lossy());
+        if is_excluded_process(&exe) { continue; }
         for game in games {
             let (Some(id), Some(name)) = (
                 game.get("id").and_then(|v| v.as_str()),

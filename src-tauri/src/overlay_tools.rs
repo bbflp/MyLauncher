@@ -23,6 +23,33 @@ fn stop_capture(capture: &mut Option<PresentCapture>) {
     }
 }
 
+fn presentmon_executable(app: &tauri::AppHandle) -> Option<PathBuf> {
+    if let Ok(config) = app.path().app_config_dir() {
+        if let Ok(saved) = std::fs::read_to_string(config.join("presentmon-path")) {
+            let path = PathBuf::from(saved.trim());
+            if path.is_file() { return Some(path); }
+        }
+    }
+    app.path().resource_dir().ok()
+        .map(|resources| resources.join("presentmon").join("PresentMon.exe"))
+        .filter(|path| path.is_file())
+}
+
+#[tauri::command]
+pub fn choose_presentmon(app: tauri::AppHandle) -> Result<Option<String>, String> {
+    let Some(path) = rfd::FileDialog::new()
+        .add_filter("PresentMon executable", &["exe"])
+        .set_title("Выберите PresentMon.exe")
+        .pick_file() else { return Ok(None) };
+    if !path.is_file() || !path.file_name().and_then(|v| v.to_str()).is_some_and(|v| v.eq_ignore_ascii_case("PresentMon.exe")) {
+        return Err("Выберите файл PresentMon.exe".into());
+    }
+    let dir = app.path().app_config_dir().map_err(|e| e.to_string())?;
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    std::fs::write(dir.join("presentmon-path"), path.to_string_lossy().as_bytes()).map_err(|e| e.to_string())?;
+    Ok(Some(path.to_string_lossy().into_owned()))
+}
+
 fn capture_fps(app: &tauri::AppHandle, pid: Option<u32>) -> (Option<f64>, String) {
     let slot = CAPTURE.get_or_init(|| Mutex::new(None));
     let Ok(mut capture) = slot.lock() else { return (None, "Ошибка датчика".into()) };
@@ -37,9 +64,7 @@ fn capture_fps(app: &tauri::AppHandle, pid: Option<u32>) -> (Option<f64>, String
     };
     if needs_start {
         stop_capture(&mut capture);
-        let Ok(resources) = app.path().resource_dir() else { return (None, "PresentMon недоступен".into()) };
-        let exe = resources.join("presentmon").join("PresentMon.exe");
-        if !exe.is_file() { return (None, "PresentMon не найден".into()); }
+        let Some(exe) = presentmon_executable(app) else { return (None, "PresentMon не найден. Укажи путь в настройках оверлея".into()) };
         let Ok(cache) = app.path().app_cache_dir() else { return (None, "Нет папки кэша".into()) };
         if std::fs::create_dir_all(&cache).is_err() { return (None, "Нет папки кэша".into()); }
         let csv = cache.join(format!("mylauncher-presentmon-{pid}.csv"));
