@@ -30,9 +30,19 @@ fn presentmon_executable(app: &tauri::AppHandle) -> Option<PathBuf> {
             if path.is_file() { return Some(path); }
         }
     }
-    app.path().resource_dir().ok()
-        .map(|resources| resources.join("presentmon").join("PresentMon.exe"))
-        .filter(|path| path.is_file())
+    let resources = app.path().resource_dir().ok()?;
+    [resources.join("presentmon"), resources.join("resources").join("presentmon"), resources]
+        .into_iter().find_map(|dir| {
+            std::fs::read_dir(dir).ok()?.filter_map(Result::ok)
+                .map(|entry| entry.path()).find(|path| is_presentmon(path))
+        })
+}
+
+fn is_presentmon(path: &std::path::Path) -> bool {
+    path.is_file() && path.file_name().and_then(|v| v.to_str()).is_some_and(|v| {
+        let name = v.to_ascii_lowercase();
+        name.starts_with("presentmon") && name.ends_with(".exe")
+    })
 }
 
 #[tauri::command]
@@ -41,7 +51,7 @@ pub fn choose_presentmon(app: tauri::AppHandle) -> Result<Option<String>, String
         .add_filter("PresentMon executable", &["exe"])
         .set_title("Выберите PresentMon.exe")
         .pick_file() else { return Ok(None) };
-    if !path.is_file() || !path.file_name().and_then(|v| v.to_str()).is_some_and(|v| v.eq_ignore_ascii_case("PresentMon.exe")) {
+    if !is_presentmon(&path) {
         return Err("Выберите файл PresentMon.exe".into());
     }
     let dir = app.path().app_config_dir().map_err(|e| e.to_string())?;
@@ -69,7 +79,8 @@ fn capture_fps(app: &tauri::AppHandle, pid: Option<u32>) -> (Option<f64>, String
         if std::fs::create_dir_all(&cache).is_err() { return (None, "Нет папки кэша".into()); }
         let csv = cache.join(format!("mylauncher-presentmon-{pid}.csv"));
         let _ = std::fs::remove_file(&csv);
-        let mut command = Command::new(exe);
+        let mut command = Command::new(&exe);
+        if let Some(dir) = exe.parent() { command.current_dir(dir); }
         command.args([
             "--process_id", &pid.to_string(),
             "--output_file", csv.to_string_lossy().as_ref(),
@@ -82,7 +93,7 @@ fn capture_fps(app: &tauri::AppHandle, pid: Option<u32>) -> (Option<f64>, String
         }
         match command.spawn() {
             Ok(child) => *capture = Some(PresentCapture { pid, child, csv }),
-            Err(_) => return (None, "Не удалось запустить PresentMon".into()),
+            Err(e) => return (None, format!("Не удалось запустить PresentMon: {e}")),
         }
     }
 

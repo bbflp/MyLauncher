@@ -65,7 +65,13 @@ fn path_matches(exe: &str, game: &serde_json::Value) -> bool {
     false
 }
 
+fn is_wallpaper(id: &str, name: &str) -> bool {
+    id.split(|c: char| !c.is_ascii_digit()).any(|part| part == "431960")
+        || name.to_ascii_lowercase().replace([' ', '_', '-'], "").contains("wallpaperengine")
+}
+
 fn is_excluded_process(exe: &str) -> bool {
+    if exe.split('\\').any(|part| part == "wallpaper_engine" || part == "wallpaper engine" || part == "wallpaperengine") { return true; }
     let name = std::path::Path::new(exe).file_name()
         .and_then(|v| v.to_str()).unwrap_or_default();
     matches!(name,
@@ -84,6 +90,7 @@ fn find_game(system: &System, games: &[serde_json::Value]) -> Option<(String, St
                 game.get("id").and_then(|v| v.as_str()),
                 game.get("name").and_then(|v| v.as_str()),
             ) else { continue };
+            if is_wallpaper(id, name) { continue; }
             if path_matches(&exe, game) {
                 return Some((id.to_string(), name.to_string(), pid.as_u32()));
             }
@@ -93,6 +100,7 @@ fn find_game(system: &System, games: &[serde_json::Value]) -> Option<(String, St
 }
 
 fn start_session(app: &tauri::AppHandle, id: &str, name: &str) -> Option<(i64, i64)> {
+    if is_wallpaper(id, name) { return None; }
     let c = super::db(app).ok()?;
     c.execute_batch("CREATE TABLE IF NOT EXISTS sessions(id TEXT,name TEXT,start INTEGER,seconds INTEGER)").ok()?;
     let start = now();
@@ -181,5 +189,7 @@ pub fn sessions(app: tauri::AppHandle) -> Result<Vec<serde_json::Value>, String>
         "start":r.get::<_,i64>(2)?,
         "seconds":r.get::<_,i64>(3)?
     }))).map_err(|e| e.to_string())?;
-    rows.collect::<Result<Vec<_>, _>>().map_err(|e| e.to_string())
+    let mut result = rows.collect::<Result<Vec<_>, _>>().map_err(|e| e.to_string())?;
+    result.retain(|v| !is_wallpaper(v["id"].as_str().unwrap_or_default(), v["name"].as_str().unwrap_or_default()));
+    Ok(result)
 }

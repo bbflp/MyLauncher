@@ -58,7 +58,7 @@ export default function OverlayApp() {
       <section className="overlay-frame">
         <header className="overlay-topbar">
           <div className="overlay-brand"><span className="overlay-mark">M</span><div><strong>MYLAUNCHER</strong><small>GAME CONTROL CENTER</small></div></div>
-          <div className="overlay-context"><span className="live-dot" /> OVERLAY TOOLS <span className="overlay-divider">/</span> 1.6.0</div>
+          <div className="overlay-context"><span className="live-dot" /> OVERLAY TOOLS <span className="overlay-divider">/</span> 1.6.1</div>
           <button className="overlay-close" onClick={() => void invoke('hide_overlay')}>Вернуться в игру <kbd>ESC</kbd></button>
         </header>
 
