@@ -16,7 +16,7 @@ const sections: { id: Section; label: string; icon: string }[] = [
 
 export default function OverlayApp() {
   const [active, setActive] = React.useState<Section>('overview');
-  React.useEffect(()=>{try{const p=JSON.parse(localStorage.getItem('overlayPrefs')||'{}');document.documentElement.style.setProperty('--overlay-panel-alpha',String(Math.max(0,Math.min(40,Number(p.panelOpacity??18)))/100));void invoke('set_overlay_glass',{strength:Number(p.glassStrength??110)});void invoke('set_overlay_margin',{margin:Number(p.margin??64)});}catch{}},[]);
+  React.useEffect(()=>{let stopped=false;const apply=()=>{try{const p=JSON.parse(localStorage.getItem('overlayPrefs')||'{}');document.documentElement.style.setProperty('--overlay-panel-alpha',String(Math.max(0,Math.min(40,Number(p.panelOpacity??18)))/100));void invoke('set_overlay_glass',{strength:Number(p.glassStrength??110)});}catch{}};apply();const timer=setInterval(apply,1200);return()=>{stopped=true;clearInterval(timer);};},[]);
 
   const [hw,setHw]=React.useState<{cpu:number;ram:number;total:number}|null>(null);
   const [session,setSession]=React.useState<{id:string;name:string;start:number}|null>(null);

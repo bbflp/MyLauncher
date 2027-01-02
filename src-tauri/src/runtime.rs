@@ -118,3 +118,58 @@ pub fn set_overlay_glass(app: AppHandle, strength: u8) -> Result<(), String> {
     }
     Ok(())
 }
+
+fn parse_shortcut(value: &str) -> Result<tauri_plugin_global_shortcut::Shortcut, String> {
+    use tauri_plugin_global_shortcut::{Code, Modifiers, Shortcut};
+    let (mods, key) = match value {
+        "ALT+C" => (Modifiers::ALT, Code::KeyC),
+        "ALT+X" => (Modifiers::ALT, Code::KeyX),
+        "ALT+F8" => (Modifiers::ALT, Code::F8),
+        "ALT+F9" => (Modifiers::ALT, Code::F9),
+        "CTRL+SHIFT+SPACE" => (Modifiers::CONTROL | Modifiers::SHIFT, Code::Space),
+        "CTRL+SHIFT+F8" => (Modifiers::CONTROL | Modifiers::SHIFT, Code::F8),
+        "CTRL+SHIFT+F9" => (Modifiers::CONTROL | Modifiers::SHIFT, Code::F9),
+        _ => return Err("Неподдерживаемое сочетание клавиш".into()),
+    };
+    Ok(Shortcut::new(Some(mods), key))
+}
+
+fn shortcut_config_path(app: &AppHandle) -> Result<std::path::PathBuf, String> {
+    let dir = app.path().app_config_dir().map_err(|e| e.to_string())?;
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    Ok(dir.join("overlay-shortcuts.json"))
+}
+
+pub fn register_shortcuts(app: &AppHandle) -> Result<(), String> {
+    use tauri_plugin_global_shortcut::GlobalShortcutExt;
+    let defaults = serde_json::json!({"first":"ALT+C","second":"ALT+X"});
+    let config = shortcut_config_path(app).ok()
+        .and_then(|p| std::fs::read_to_string(p).ok())
+        .and_then(|s| serde_json::from_str::<serde_json::Value>(&s).ok())
+        .unwrap_or(defaults);
+    let first = parse_shortcut(config["first"].as_str().unwrap_or("ALT+C"))?;
+    let second = parse_shortcut(config["second"].as_str().unwrap_or("ALT+X"))?;
+    app.global_shortcut().register(first).map_err(|e| e.to_string())?;
+    app.global_shortcut().register(second).map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+#[tauri::command]
+pub fn set_overlay_shortcuts(app: AppHandle, first: String, second: String) -> Result<(), String> {
+    use tauri_plugin_global_shortcut::GlobalShortcutExt;
+    if first == second { return Err("Для двух действий выбери разные сочетания".into()); }
+    let a = parse_shortcut(&first)?;
+    let b = parse_shortcut(&second)?;
+    let manager = app.global_shortcut();
+    manager.unregister_all().map_err(|e| e.to_string())?;
+    manager.register(a).map_err(|e| e.to_string())?;
+    if let Err(error) = manager.register(b) {
+        let _ = manager.unregister_all();
+        let _ = manager.register(parse_shortcut("ALT+C").unwrap());
+        let _ = manager.register(parse_shortcut("ALT+X").unwrap());
+        return Err(error.to_string());
+    }
+    let path = shortcut_config_path(&app)?;
+    std::fs::write(path, serde_json::to_vec(&serde_json::json!({"first":first,"second":second})).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
+    Ok(())
+}
