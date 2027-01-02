@@ -26,6 +26,11 @@ jobs:
           $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
           "tag=v$version" >> $env:GITHUB_OUTPUT
       - run: npm install
+      - name: Download PresentMon runtime
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force src-tauri/resources | Out-Null
+          Invoke-WebRequest -Uri https://github.com/GameTechDev/PresentMon/releases/download/v2.6.1/PresentMon-2.6.1-x64.exe -OutFile src-tauri/resources/PresentMon.exe
       - run: npm run tauri -- icon app-icon.svg
       - run: npm run tauri -- build
       - uses: actions/upload-artifact@v4

@@ -1,24 +1,142 @@
-use std::{time::{Duration,SystemTime,UNIX_EPOCH},sync::{Mutex,OnceLock},collections::HashSet};
-fn now()->i64{SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs() as i64}
-static ACTIVE:OnceLock<Mutex<HashSet<String>>>=OnceLock::new();
-static CURRENT:OnceLock<Mutex<Option<serde_json::Value>>>=OnceLock::new();
-#[tauri::command]
-pub fn current_session()->Option<serde_json::Value>{
- CURRENT.get_or_init(||Mutex::new(None)).lock().ok().and_then(|v|v.clone())
+use std::{
+    sync::{Mutex, OnceLock},
+    thread,
+    time::{Duration, SystemTime, UNIX_EPOCH},
+};
+use sysinfo::{ProcessesToUpdate, System};
+
+fn now() -> i64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs() as i64
 }
-fn running(dir:&str)->bool{
- use std::os::windows::process::CommandExt;
- let out=std::process::Command::new("powershell.exe").creation_flags(0x08000000).args(["-NoProfile","-NonInteractive","-Command","Get-CimInstance Win32_Process | ForEach-Object { $_.ExecutablePath }"]).output();
- let prefix=format!("{}\\",dir.trim_end_matches(['\\','/']).replace('/' ,"\\").to_lowercase());
- out.map(|o|o.status.success()&&String::from_utf8_lossy(&o.stdout).lines().any(|p|p.trim().to_lowercase().starts_with(&prefix))).unwrap_or(false)
-}
+
+static CURRENT: OnceLock<Mutex<Option<serde_json::Value>>> = OnceLock::new();
+static ACTIVE_PID: OnceLock<Mutex<Option<u32>>> = OnceLock::new();
+static STARTED: OnceLock<()> = OnceLock::new();
+
 #[tauri::command]
-pub fn track_game(app:tauri::AppHandle,id:String,name:String,dir:String)->Result<(),String>{
- if dir.is_empty()||!std::path::Path::new(&dir).is_dir(){return Err("Папка игры неизвестна. Повторите поиск Steam.".into())}
- let active=ACTIVE.get_or_init(||Mutex::new(HashSet::new()));if !active.lock().map_err(|e|e.to_string())?.insert(id.clone()){return Ok(())}
- std::thread::spawn(move||{let work=||->Result<(),String>{
- let c=super::db(&app)?;c.execute_batch("CREATE TABLE IF NOT EXISTS sessions(id TEXT,name TEXT,start INTEGER,seconds INTEGER)").map_err(|e|e.to_string())?;
- for _ in 0..60{if running(&dir){let start=now();c.execute("INSERT INTO sessions VALUES(?1,?2,?3,0)",rusqlite::params![id,name,start]).map_err(|e|e.to_string())?;let row=c.last_insert_rowid();if let Ok(mut v)=CURRENT.get_or_init(||Mutex::new(None)).lock(){*v=Some(serde_json::json!({"id":id,"name":name,"start":start}));}loop{std::thread::sleep(Duration::from_secs(5));if !running(&dir){break}c.execute("UPDATE sessions SET seconds=?1 WHERE rowid=?2",rusqlite::params![now()-start,row]).map_err(|e|e.to_string())?;}return Ok(())}std::thread::sleep(Duration::from_secs(3));}Ok(())};let _=work();if let Ok(mut v)=CURRENT.get_or_init(||Mutex::new(None)).lock(){if v.as_ref().and_then(|s|s["id"].as_str())==Some(id.as_str()){*v=None;}}if let Ok(mut a)=active.lock(){a.remove(&id);}});Ok(())
+pub fn current_session() -> Option<serde_json::Value> {
+    CURRENT.get_or_init(|| Mutex::new(None)).lock().ok().and_then(|v| v.clone())
 }
+
+pub fn active_pid() -> Option<u32> {
+    ACTIVE_PID.get_or_init(|| Mutex::new(None)).lock().ok().and_then(|v| *v)
+}
+
+fn games(app: &tauri::AppHandle) -> Vec<serde_json::Value> {
+    let Ok(c) = super::db(app) else { return Vec::new() };
+    let data = c.query_row("SELECT data FROM library WHERE id=1", [], |r| r.get::<_, String>(0))
+        .unwrap_or_else(|_| "[]".into());
+    serde_json::from_str(&data).unwrap_or_default()
+}
+
+fn find_game(system: &System, games: &[serde_json::Value]) -> Option<(String, String, u32)> {
+    for (pid, process) in system.processes() {
+        let Some(exe) = process.exe() else { continue };
+        let exe = exe.to_string_lossy().to_lowercase();
+        for game in games {
+            let (Some(id), Some(name), Some(dir)) = (
+                game.get("id").and_then(|v| v.as_str()),
+                game.get("name").and_then(|v| v.as_str()),
+                game.get("installDir").and_then(|v| v.as_str()),
+            ) else { continue };
+            if dir.is_empty() { continue; }
+            let prefix = format!("{}\\", dir.trim_end_matches(['\\', '/']).to_lowercase());
+            if exe.starts_with(&prefix) {
+                return Some((id.to_string(), name.to_string(), pid.as_u32()));
+            }
+        }
+    }
+    None
+}
+
+fn start_session(app: &tauri::AppHandle, id: &str, name: &str) -> Option<(i64, i64)> {
+    let c = super::db(app).ok()?;
+    c.execute_batch("CREATE TABLE IF NOT EXISTS sessions(id TEXT,name TEXT,start INTEGER,seconds INTEGER)").ok()?;
+    let start = now();
+    c.execute("INSERT INTO sessions VALUES(?1,?2,?3,0)", rusqlite::params![id, name, start]).ok()?;
+    Some((c.last_insert_rowid(), start))
+}
+
+fn update_session(app: &tauri::AppHandle, row: i64, start: i64) {
+    if let Ok(c) = super::db(app) {
+        let _ = c.execute("UPDATE sessions SET seconds=?1 WHERE rowid=?2", rusqlite::params![now() - start, row]);
+    }
+}
+
+pub fn start_monitor(app: tauri::AppHandle) {
+    if STARTED.set(()).is_err() { return; }
+    thread::spawn(move || {
+        let mut system = System::new();
+        let mut known_games = Vec::new();
+        let mut last_library_read = 0i64;
+        let mut active: Option<(String, String, i64, i64)> = None; // id, name, rowid, start
+        let mut last_saved = 0i64;
+
+        loop {
+            let timestamp = now();
+            if timestamp - last_library_read >= 5 {
+                known_games = games(&app);
+                last_library_read = timestamp;
+            }
+
+            system.refresh_processes(ProcessesToUpdate::All, true);
+            let found = find_game(&system, &known_games);
+
+            let active_id = active.as_ref().map(|v| v.0.clone());
+            match found {
+                Some((id, name, pid)) if active_id.as_deref() == Some(id.as_str()) => {
+                    if let Some((_, _, row, start)) = active.as_ref() {
+                        if let Ok(mut current) = CURRENT.get_or_init(|| Mutex::new(None)).lock() {
+                            *current = Some(serde_json::json!({"id":id,"name":name,"start":*start}));
+                        }
+                        if let Ok(mut active_pid) = ACTIVE_PID.get_or_init(|| Mutex::new(None)).lock() {
+                            *active_pid = Some(pid);
+                        }
+                        if timestamp - last_saved >= 5 {
+                            update_session(&app, *row, *start);
+                            last_saved = timestamp;
+                        }
+                    }
+                }
+                Some((id, name, pid)) => {
+                    if let Some((_, _, row, start)) = active.take() {
+                        update_session(&app, row, start);
+                    }
+                    if let Some((row, start)) = start_session(&app, &id, &name) {
+                        active = Some((id.clone(), name.clone(), row, start));
+                        last_saved = timestamp;
+                        if let Ok(mut current) = CURRENT.get_or_init(|| Mutex::new(None)).lock() {
+                            *current = Some(serde_json::json!({"id":id,"name":name,"start":start}));
+                        }
+                        if let Ok(mut active_pid) = ACTIVE_PID.get_or_init(|| Mutex::new(None)).lock() {
+                            *active_pid = Some(pid);
+                        }
+                    }
+                }
+                None => {
+                    if let Some((_, _, row, start)) = active.take() {
+                        update_session(&app, row, start);
+                    }
+                    if let Ok(mut current) = CURRENT.get_or_init(|| Mutex::new(None)).lock() { *current = None; }
+                    if let Ok(mut active_pid) = ACTIVE_PID.get_or_init(|| Mutex::new(None)).lock() { *active_pid = None; }
+                }
+            }
+
+            thread::sleep(Duration::from_secs(2));
+        }
+    });
+}
+
 #[tauri::command]
-pub fn sessions(app:tauri::AppHandle)->Result<Vec<serde_json::Value>,String>{let c=super::db(&app)?;c.execute_batch("CREATE TABLE IF NOT EXISTS sessions(id TEXT,name TEXT,start INTEGER,seconds INTEGER)").map_err(|e|e.to_string())?;let mut q=c.prepare("SELECT id,name,start,seconds FROM sessions ORDER BY start DESC").map_err(|e|e.to_string())?;let rows=q.query_map([],|r|Ok(serde_json::json!({"id":r.get::<_,String>(0)?,"name":r.get::<_,String>(1)?,"start":r.get::<_,i64>(2)?,"seconds":r.get::<_,i64>(3)?}))).map_err(|e|e.to_string())?;rows.collect::<Result<Vec<_>,_>>().map_err(|e|e.to_string())}
+pub fn sessions(app: tauri::AppHandle) -> Result<Vec<serde_json::Value>, String> {
+    let c = super::db(&app)?;
+    c.execute_batch("CREATE TABLE IF NOT EXISTS sessions(id TEXT,name TEXT,start INTEGER,seconds INTEGER)").map_err(|e| e.to_string())?;
+    let mut q = c.prepare("SELECT id,name,start,seconds FROM sessions ORDER BY start DESC").map_err(|e| e.to_string())?;
+    let rows = q.query_map([], |r| Ok(serde_json::json!({
+        "id":r.get::<_,String>(0)?,
+        "name":r.get::<_,String>(1)?,
+        "start":r.get::<_,i64>(2)?,
+        "seconds":r.get::<_,i64>(3)?
+    }))).map_err(|e| e.to_string())?;
+    rows.collect::<Result<Vec<_>, _>>().map_err(|e| e.to_string())
+}
