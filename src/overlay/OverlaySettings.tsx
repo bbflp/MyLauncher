@@ -17,7 +17,7 @@ export default function OverlaySettings(){
   <h3>Внутренний интерфейс</h3>
   <label className="overlay-setting">Отступ от краёв экрана <strong>{p.margin} px</strong><input type="range" min="32" max="120" step="4" value={p.margin} onChange={e=>setP({...p,margin:+e.target.value})}/><small>За пределами рамки игровой экран остаётся открытым.</small></label>
   <label className="overlay-setting">Прозрачность панели <strong>{p.panelOpacity}%</strong><input type="range" min="5" max="40" value={p.panelOpacity} onChange={e=>setP({...p,panelOpacity:+e.target.value})}/></label>
-  <label className="overlay-setting">Интенсивность стекла <strong>{p.glassStrength}</strong><input type="range" min="0" max="220" step="5" value={p.glassStrength} onChange={e=>setP({...p,glassStrength:+e.target.value})}/><small>Регулирует силу нативного Windows blur и тонировку подложки.</small></label>
+  <label className="overlay-setting">Плотность стеклянной тонировки <strong>{p.glassStrength}</strong><input type="range" min="0" max="220" step="5" value={p.glassStrength} onChange={e=>setP({...p,glassStrength:+e.target.value})}/><small>Регулирует плотность тонировки. Радиус размытия задаёт Windows.</small></label>
   <h3>Горячие клавиши</h3>
   <div className="overlay-hotkeys"><label>Открыть / закрыть<select value={p.first} onChange={e=>setP({...p,first:e.target.value})}>{choices.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label><label>Второе сочетание<select value={p.second} onChange={e=>setP({...p,second:e.target.value})}>{choices.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label></div>
   <button onClick={()=>void save()}>Применить настройки</button><p role="status">{status}</p>
