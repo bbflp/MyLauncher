@@ -25,7 +25,7 @@ pub fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
     let glass = app.path().app_config_dir().ok().and_then(|d| std::fs::read_to_string(d.join("overlay-glass")).ok()).and_then(|s| s.parse::<u8>().ok()).unwrap_or(110);
     fit_overlay(app.handle(), margin);
     #[cfg(target_os = "windows")]
-    if let Some(window) = app.get_webview_window("overlay") { let _ = window_vibrancy::apply_blur(&window, Some((14, 18, 24, glass))); }
+    if let Some(window) = app.get_webview_window("overlay") { let _ = window_vibrancy::apply_acrylic(&window, Some((14, 18, 24, glass))); }
 
     let open = MenuItem::with_id(app, "open", "Открыть MyLauncher", true, None::<&str>)?;
     let overlay = MenuItem::with_id(app, "overlay", "Показать оверлей", true, None::<&str>)?;
@@ -112,7 +112,7 @@ pub fn set_overlay_glass(app: AppHandle, strength: u8) -> Result<(), String> {
     std::fs::write(dir.join("overlay-glass"), strength.to_string()).map_err(|e| e.to_string())?;
     if let Some(window) = app.get_webview_window("overlay") {
         #[cfg(target_os = "windows")]
-        window_vibrancy::apply_blur(&window, Some((14, 18, 24, strength))).map_err(|e| e.to_string())?;
+        window_vibrancy::apply_acrylic(&window, Some((14, 18, 24, strength))).map_err(|e| e.to_string())?;
     }
     Ok(())
 }
