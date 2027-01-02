@@ -47,6 +47,9 @@ fn normalize_windows_path(path: &str) -> String {
 }
 
 fn path_matches(exe: &str, game: &serde_json::Value) -> bool {
+    if let Some(path) = game.get("localExe").and_then(|v| v.as_str()) {
+        if !path.trim().is_empty() && exe == normalize_windows_path(path) { return true; }
+    }
     if let Some(dir) = game.get("installDir").and_then(|v| v.as_str()) {
         if !dir.trim().is_empty() {
             let dir = normalize_windows_path(dir);
